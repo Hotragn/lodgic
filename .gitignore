@@ -1,0 +1,14 @@
+node_modules
+dist
+.env
+.env.local
+.env.*.local
+.convex
+coverage
+playwright-report
+test-results
+src/generated/
+eval/.cache/
+*.log
+.DS_Store
+CLAUDE.md

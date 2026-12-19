@@ -1,0 +1,98 @@
+// First-run coach marks on the record screen: three short steps, skippable, never blocking the page.
+import { useEffect, useLayoutEffect, useState } from "react";
+
+const STEPS = [
+  { target: "verdict", title: "The short version.", body: "This line sums up the city's records for the building. Every number in it comes from those records." },
+  { target: "filters", title: "Tap to change what you see.", body: "Pick a winter or a type of problem. It updates instantly, without asking the AI." },
+  { target: "ask", title: "Ask, compare, share.", body: "Ask anything, or type \"compare with\" and another address. Save buildings to a board your roommates can see." },
+];
+
+const KEY = "lodgic.onboarded";
+
+export function Tour() {
+  const [step, setStep] = useState<number | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(KEY)) return;
+    } catch {
+      return;
+    }
+    // Wait for the record to render before pointing at it.
+    const t = setInterval(() => {
+      if (document.querySelector('[data-tour="verdict"]')) {
+        clearInterval(t);
+        setStep(0);
+      }
+    }, 400);
+    const giveUp = setTimeout(() => clearInterval(t), 20_000);
+    return () => {
+      clearInterval(t);
+      clearTimeout(giveUp);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (step === null) return;
+    const el = document.querySelector<HTMLElement>(`[data-tour="${STEPS[step].target}"]`);
+    document.querySelectorAll(".tour-ring").forEach((n) => n.classList.remove("tour-ring"));
+    if (!el) {
+      setPos(null);
+      return;
+    }
+    el.classList.add("tour-ring");
+    if (STEPS[step].target !== "ask") el.scrollIntoView({ block: "center", behavior: "smooth" });
+    const place = () => {
+      const r = el.getBoundingClientRect();
+      const below = r.bottom + 12 + 180 < window.innerHeight;
+      setPos({ top: below ? r.bottom + 12 : Math.max(12, r.top - 192), left: Math.min(Math.max(12, r.left), window.innerWidth - 296) });
+    };
+    place();
+    const t = setTimeout(place, 450);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, { passive: true });
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place);
+    };
+  }, [step]);
+
+  useEffect(() => {
+    if (step === null) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && end();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [step]);
+
+  function end() {
+    document.querySelectorAll(".tour-ring").forEach((n) => n.classList.remove("tour-ring"));
+    setStep(null);
+    try {
+      localStorage.setItem(KEY, "1");
+    } catch {
+      /* ignore */
+    }
+  }
+
+  if (step === null) return null;
+  const s = STEPS[step];
+  return (
+    <div className="tour card" role="dialog" aria-label={`Tour, step ${step + 1} of ${STEPS.length}`} style={pos ? { top: pos.top, left: pos.left } : undefined}>
+      <p className="caption">
+        {step + 1} of {STEPS.length}
+      </p>
+      <p className="tour-title">{s.title}</p>
+      <p className="body-sm">{s.body}</p>
+      <div className="row">
+        <button className="btn btn-primary btn-sm" onClick={() => (step + 1 < STEPS.length ? setStep(step + 1) : end())} autoFocus>
+          {step + 1 < STEPS.length ? "Next" : "Done"}
+        </button>
+        <button className="btn btn-quiet btn-sm" onClick={end}>
+          Skip
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,67 @@
+// Turns a pasted listing, a link or a typed address into candidate buildings the user confirms.
+import { v } from "convex/values";
+import { action } from "./_generated/server";
+import { Services } from "./lib/context";
+import { LlmClient } from "./lib/llm";
+import { limiter } from "./limits";
+import { extractVerbatimAddress, looksLikeAddress } from "../shared/address";
+
+const EXTRACT_SYSTEM = `You read New York City apartment listings. Return JSON only:
+{"address": string|null, "unit": string|null, "borough": string|null, "rent": number|null, "bedrooms": number|null}
+Rules: "address" must be copied exactly as it appears in the text (house number and street). If the listing gives only a neighborhood or cross streets, return null for address. Never guess a house number.`;
+
+async function pageText(url: string): Promise<string> {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 7000);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, headers: { "user-agent": "Mozilla/5.0 (Lodgic listing reader)" } });
+    if (!res.ok) return "";
+    const html = await res.text();
+    return html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 12000);
+  } catch {
+    return "";
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+export const fromText = action({
+  args: { text: v.string(), visitor: v.optional(v.string()) },
+  handler: async (ctx, { text, visitor }) => {
+    await limiter.limit(ctx, "resolve", { key: visitor ?? "anon", throws: true });
+    const s = new Services(ctx);
+    const input = text.trim().slice(0, 8000);
+    let source = input;
+    let fetched = false;
+    if (/^https?:\/\/\S+$/.test(input)) {
+      source = await pageText(input);
+      fetched = source.length > 0;
+      if (!fetched) return { candidates: [], note: "That site does not let us read the page. Paste the listing text or the address instead." };
+    }
+    let address: string | null = null;
+    let unit: string | null = null;
+    let extracted: Record<string, unknown> = {};
+    if (looksLikeAddress(source) && source.length < 120) {
+      address = extractVerbatimAddress(source, null) ?? source;
+    } else {
+      try {
+        extracted = await new LlmClient().json<Record<string, unknown>>(EXTRACT_SYSTEM, source);
+        // Accept the model's address only when it appears verbatim in the listing.
+        address = extractVerbatimAddress(source, extracted.address);
+        unit = typeof extracted.unit === "string" ? extracted.unit : null;
+      } catch {
+        address = null;
+      }
+    }
+    if (!address) return { candidates: [], note: "We could not find a street address in that listing. Ask the broker for it, or type it here." };
+    const borough = typeof extracted.borough === "string" ? extracted.borough : "";
+    const candidates = await s.geo.search(borough && !address.toLowerCase().includes(borough.toLowerCase()) ? `${address}, ${borough}` : address, 5);
+    return {
+      candidates,
+      address,
+      unit,
+      listing: { rent: typeof extracted.rent === "number" ? extracted.rent : null, bedrooms: typeof extracted.bedrooms === "number" ? extracted.bedrooms : null },
+      note: candidates.length ? undefined : "That address did not match a New York City building. Lodgic covers the five boroughs.",
+    };
+  },
+});

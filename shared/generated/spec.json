@@ -1,0 +1,633 @@
+{
+  "root": "Screen",
+  "components": {
+    "Screen": {
+      "signature": "Screen(title: string, children: (BuildingCard | Verdict | WinterPicker | HeatCalendar | ProblemFilter | OpenOnlyToggle | SeverityBars | ProblemList | TrendChart | LandlordChecklist | NeighbourTalk | Note | Button | Section | Compare | FollowUps)[])",
+      "description": "The whole answer. Title is short and plain (an address, or 'Side by side')."
+    },
+    "Compare": {
+      "signature": "Compare(columns: Column[])",
+      "description": "Two buildings side by side: exactly two Columns, one per building, with the same components in the same order."
+    },
+    "Column": {
+      "signature": "Column(children: (BuildingCard | Verdict | WinterPicker | HeatCalendar | ProblemFilter | OpenOnlyToggle | SeverityBars | ProblemList | TrendChart | LandlordChecklist | NeighbourTalk | Note | Button | Section)[])",
+      "description": "One building's column inside Compare."
+    },
+    "Section": {
+      "signature": "Section(title: string, children: (BuildingCard | Verdict | WinterPicker | HeatCalendar | ProblemFilter | OpenOnlyToggle | SeverityBars | ProblemList | TrendChart | LandlordChecklist | NeighbourTalk | Note | Button)[])",
+      "description": "A titled group of components."
+    },
+    "BuildingCard": {
+      "signature": "BuildingCard(building: any)",
+      "description": "Header for one building: address, size, year built, registered owner, and a Save button. Put it first for each building."
+    },
+    "Verdict": {
+      "signature": "Verdict(building: any, heat: any, problems: any)",
+      "description": "One plain-language line summarising the building's records, computed from the data. Place right after BuildingCard."
+    },
+    "WinterPicker": {
+      "signature": "WinterPicker(name: string, winter?: $binding<number>)",
+      "description": "Lets the user pick which winter (heating season) to show. Bind to a $winter variable that heat Queries use."
+    },
+    "HeatCalendar": {
+      "signature": "HeatCalendar(heat: any, title?: string)",
+      "description": "Day-by-day calendar of heat and hot-water complaints for one winter, with longest streak and the comparison with similar buildings."
+    },
+    "ProblemFilter": {
+      "signature": "ProblemFilter(name: string, category?: $binding<string>)",
+      "description": "Chips to filter problems by type: all, heat, pests, mold, leaks, lead, fire, doors, electric. Bind to a $category variable."
+    },
+    "OpenOnlyToggle": {
+      "signature": "OpenOnlyToggle(name: string, openOnly?: $binding<boolean>)",
+      "description": "Toggle to show only problems that are still open. Bind to a $openOnly variable."
+    },
+    "SeverityBars": {
+      "signature": "SeverityBars(problems: any)",
+      "description": "Open problems by how serious the city says they are, in plain words, with the comparison with similar buildings."
+    },
+    "ProblemList": {
+      "signature": "ProblemList(problems: any, category?: string, openOnly?: boolean, limit?: number)",
+      "description": "The building's problems from city inspections over the last three years, newest first, in plain words. Optional category and openOnly come from $variables."
+    },
+    "TrendChart": {
+      "signature": "TrendChart(trend: any)",
+      "description": "Six-year trend of heat complaints, other complaints and violations. Use for 'is it getting better or worse?'."
+    },
+    "LandlordChecklist": {
+      "signature": "LandlordChecklist(questions: any)",
+      "description": "Questions to ask the landlord or broker, each built from this building's records with its source. User can tick and copy them."
+    },
+    "NeighbourTalk": {
+      "signature": "NeighbourTalk(talk: any)",
+      "description": "What people say online about the building (Reddit threads, Google Maps reviews) via Monid, with a cost receipt. Use when asked about reviews, noise, management or 'what do tenants say'."
+    },
+    "Note": {
+      "signature": "Note(text: string, tone?: \"info\" | \"caution\" | \"good\")",
+      "description": "A short sentence of guidance in your own words. Never put numbers, dates or names in it; components show those."
+    },
+    "Button": {
+      "signature": "Button(label: string, action: ActionExpression, variant?: \"primary\" | \"secondary\")",
+      "description": "A button that runs an action, e.g. @Run(saveMutation) or @ToAssistant(\"question\")."
+    },
+    "FollowUps": {
+      "signature": "FollowUps(items: string[])",
+      "description": "Two to four short next questions the user can tap. Each becomes the user's next question."
+    }
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "Screen": {
+        "$ref": "#/$defs/Screen"
+      },
+      "Compare": {
+        "$ref": "#/$defs/Compare"
+      },
+      "Column": {
+        "$ref": "#/$defs/Column"
+      },
+      "Section": {
+        "$ref": "#/$defs/Section"
+      },
+      "BuildingCard": {
+        "$ref": "#/$defs/BuildingCard"
+      },
+      "Verdict": {
+        "$ref": "#/$defs/Verdict"
+      },
+      "WinterPicker": {
+        "$ref": "#/$defs/WinterPicker"
+      },
+      "HeatCalendar": {
+        "$ref": "#/$defs/HeatCalendar"
+      },
+      "ProblemFilter": {
+        "$ref": "#/$defs/ProblemFilter"
+      },
+      "OpenOnlyToggle": {
+        "$ref": "#/$defs/OpenOnlyToggle"
+      },
+      "SeverityBars": {
+        "$ref": "#/$defs/SeverityBars"
+      },
+      "ProblemList": {
+        "$ref": "#/$defs/ProblemList"
+      },
+      "TrendChart": {
+        "$ref": "#/$defs/TrendChart"
+      },
+      "LandlordChecklist": {
+        "$ref": "#/$defs/LandlordChecklist"
+      },
+      "NeighbourTalk": {
+        "$ref": "#/$defs/NeighbourTalk"
+      },
+      "Note": {
+        "$ref": "#/$defs/Note"
+      },
+      "Button": {
+        "$ref": "#/$defs/Button"
+      },
+      "FollowUps": {
+        "$ref": "#/$defs/FollowUps"
+      }
+    },
+    "required": [
+      "Screen",
+      "Compare",
+      "Column",
+      "Section",
+      "BuildingCard",
+      "Verdict",
+      "WinterPicker",
+      "HeatCalendar",
+      "ProblemFilter",
+      "OpenOnlyToggle",
+      "SeverityBars",
+      "ProblemList",
+      "TrendChart",
+      "LandlordChecklist",
+      "NeighbourTalk",
+      "Note",
+      "Button",
+      "FollowUps"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+      "Screen": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BuildingCard"
+                },
+                {
+                  "$ref": "#/$defs/Verdict"
+                },
+                {
+                  "$ref": "#/$defs/WinterPicker"
+                },
+                {
+                  "$ref": "#/$defs/HeatCalendar"
+                },
+                {
+                  "$ref": "#/$defs/ProblemFilter"
+                },
+                {
+                  "$ref": "#/$defs/OpenOnlyToggle"
+                },
+                {
+                  "$ref": "#/$defs/SeverityBars"
+                },
+                {
+                  "$ref": "#/$defs/ProblemList"
+                },
+                {
+                  "$ref": "#/$defs/TrendChart"
+                },
+                {
+                  "$ref": "#/$defs/LandlordChecklist"
+                },
+                {
+                  "$ref": "#/$defs/NeighbourTalk"
+                },
+                {
+                  "$ref": "#/$defs/Note"
+                },
+                {
+                  "$ref": "#/$defs/Button"
+                },
+                {
+                  "$ref": "#/$defs/Section"
+                },
+                {
+                  "$ref": "#/$defs/Compare"
+                },
+                {
+                  "$ref": "#/$defs/FollowUps"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "title",
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "The whole answer. Title is short and plain (an address, or 'Side by side')."
+      },
+      "BuildingCard": {
+        "type": "object",
+        "properties": {
+          "building": {}
+        },
+        "required": [
+          "building"
+        ],
+        "additionalProperties": false,
+        "description": "Header for one building: address, size, year built, registered owner, and a Save button. Put it first for each building."
+      },
+      "Verdict": {
+        "type": "object",
+        "properties": {
+          "building": {},
+          "heat": {},
+          "problems": {}
+        },
+        "required": [
+          "building",
+          "heat",
+          "problems"
+        ],
+        "additionalProperties": false,
+        "description": "One plain-language line summarising the building's records, computed from the data. Place right after BuildingCard."
+      },
+      "WinterPicker": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "winter": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "Lets the user pick which winter (heating season) to show. Bind to a $winter variable that heat Queries use."
+      },
+      "HeatCalendar": {
+        "type": "object",
+        "properties": {
+          "heat": {},
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "heat"
+        ],
+        "additionalProperties": false,
+        "description": "Day-by-day calendar of heat and hot-water complaints for one winter, with longest streak and the comparison with similar buildings."
+      },
+      "ProblemFilter": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "Chips to filter problems by type: all, heat, pests, mold, leaks, lead, fire, doors, electric. Bind to a $category variable."
+      },
+      "OpenOnlyToggle": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "openOnly": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "Toggle to show only problems that are still open. Bind to a $openOnly variable."
+      },
+      "SeverityBars": {
+        "type": "object",
+        "properties": {
+          "problems": {}
+        },
+        "required": [
+          "problems"
+        ],
+        "additionalProperties": false,
+        "description": "Open problems by how serious the city says they are, in plain words, with the comparison with similar buildings."
+      },
+      "ProblemList": {
+        "type": "object",
+        "properties": {
+          "problems": {},
+          "category": {
+            "type": "string"
+          },
+          "openOnly": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "problems"
+        ],
+        "additionalProperties": false,
+        "description": "The building's problems from city inspections over the last three years, newest first, in plain words. Optional category and openOnly come from $variables."
+      },
+      "TrendChart": {
+        "type": "object",
+        "properties": {
+          "trend": {}
+        },
+        "required": [
+          "trend"
+        ],
+        "additionalProperties": false,
+        "description": "Six-year trend of heat complaints, other complaints and violations. Use for 'is it getting better or worse?'."
+      },
+      "LandlordChecklist": {
+        "type": "object",
+        "properties": {
+          "questions": {}
+        },
+        "required": [
+          "questions"
+        ],
+        "additionalProperties": false,
+        "description": "Questions to ask the landlord or broker, each built from this building's records with its source. User can tick and copy them."
+      },
+      "NeighbourTalk": {
+        "type": "object",
+        "properties": {
+          "talk": {}
+        },
+        "required": [
+          "talk"
+        ],
+        "additionalProperties": false,
+        "description": "What people say online about the building (Reddit threads, Google Maps reviews) via Monid, with a cost receipt. Use when asked about reviews, noise, management or 'what do tenants say'."
+      },
+      "Note": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "info",
+              "caution",
+              "good"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "A short sentence of guidance in your own words. Never put numbers, dates or names in it; components show those."
+      },
+      "Button": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "action": {
+            "$ref": "#/$defs/ActionExpression"
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "secondary"
+            ]
+          }
+        },
+        "required": [
+          "label",
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "A button that runs an action, e.g. @Run(saveMutation) or @ToAssistant(\"question\")."
+      },
+      "ActionExpression": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "open_url"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "url"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "continue_conversation"
+              },
+              "context": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "params": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "Section": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BuildingCard"
+                },
+                {
+                  "$ref": "#/$defs/Verdict"
+                },
+                {
+                  "$ref": "#/$defs/WinterPicker"
+                },
+                {
+                  "$ref": "#/$defs/HeatCalendar"
+                },
+                {
+                  "$ref": "#/$defs/ProblemFilter"
+                },
+                {
+                  "$ref": "#/$defs/OpenOnlyToggle"
+                },
+                {
+                  "$ref": "#/$defs/SeverityBars"
+                },
+                {
+                  "$ref": "#/$defs/ProblemList"
+                },
+                {
+                  "$ref": "#/$defs/TrendChart"
+                },
+                {
+                  "$ref": "#/$defs/LandlordChecklist"
+                },
+                {
+                  "$ref": "#/$defs/NeighbourTalk"
+                },
+                {
+                  "$ref": "#/$defs/Note"
+                },
+                {
+                  "$ref": "#/$defs/Button"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "title",
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "A titled group of components."
+      },
+      "Compare": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Column"
+            }
+          }
+        },
+        "required": [
+          "columns"
+        ],
+        "additionalProperties": false,
+        "description": "Two buildings side by side: exactly two Columns, one per building, with the same components in the same order."
+      },
+      "Column": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BuildingCard"
+                },
+                {
+                  "$ref": "#/$defs/Verdict"
+                },
+                {
+                  "$ref": "#/$defs/WinterPicker"
+                },
+                {
+                  "$ref": "#/$defs/HeatCalendar"
+                },
+                {
+                  "$ref": "#/$defs/ProblemFilter"
+                },
+                {
+                  "$ref": "#/$defs/OpenOnlyToggle"
+                },
+                {
+                  "$ref": "#/$defs/SeverityBars"
+                },
+                {
+                  "$ref": "#/$defs/ProblemList"
+                },
+                {
+                  "$ref": "#/$defs/TrendChart"
+                },
+                {
+                  "$ref": "#/$defs/LandlordChecklist"
+                },
+                {
+                  "$ref": "#/$defs/NeighbourTalk"
+                },
+                {
+                  "$ref": "#/$defs/Note"
+                },
+                {
+                  "$ref": "#/$defs/Button"
+                },
+                {
+                  "$ref": "#/$defs/Section"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "One building's column inside Compare."
+      },
+      "FollowUps": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "Two to four short next questions the user can tap. Each becomes the user's next question."
+      }
+    }
+  }
+}

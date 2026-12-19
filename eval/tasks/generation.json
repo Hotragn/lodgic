@@ -1,0 +1,20 @@
+{
+  "note": "Frozen on 2026-12-19. 8 real NYC buildings x 5 follow-up questions = 40 tasks. Each question is asked as an edit of the building's first record screen, as in the app. 'needs' lists components the answer must contain to count as a task success.",
+  "buildings": [
+    { "bbl": "1010580011", "address": "439 West 48th Street" },
+    { "bbl": "3013890016", "address": "1226 Lincoln Place" },
+    { "bbl": "4008690053", "address": "21-52 Crescent Street" },
+    { "bbl": "1010150001", "address": "680 8th Avenue" },
+    { "bbl": "3011890060", "address": "49 Crown Street" },
+    { "bbl": "4006540067", "address": "25-12 Steinway Street" },
+    { "bbl": "3018710018", "address": "400 Herkimer Street" },
+    { "bbl": "1015380021", "address": "East 86th Street building" }
+  ],
+  "questions": [
+    { "id": "heat", "text": "Will I have heat this winter?", "needs": ["HeatCalendar"] },
+    { "id": "pests", "text": "Any pests or mold?", "needs": ["ProblemList"] },
+    { "id": "trend", "text": "Is it getting better or worse?", "needs": ["TrendChart"] },
+    { "id": "landlord", "text": "What should I ask the landlord?", "needs": ["LandlordChecklist"] },
+    { "id": "compare", "text": "Compare it with {other}", "needs": ["Compare"] }
+  ]
+}
