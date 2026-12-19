@@ -1,0 +1,130 @@
+<p align="center"><img src="public/logo.svg" alt="Lodgic" height="40"></p>
+
+<h1 align="center">Know a New York building before you sign the lease.</h1>
+
+<p align="center">Paste an apartment listing. Lodgic finds the building and shows its heat record, its problems in plain words, and how it compares with similar buildings nearby, all from the city's own records. Ask a follow-up and the screen rebuilds itself around the answer.</p>
+
+<p align="center"><b>Live demo:</b> not deployed yet · <b>Video:</b> coming · Built for <a href="https://www.burnthechat.com">Burn The Chat</a> (OpenUI) and Convex Build Break</p>
+
+<p align="center"><img src="docs/screens/record.png" alt="Lodgic record screen for a Brooklyn building: a verdict line, a winter heat calendar and a comparison with similar buildings" width="860"></p>
+
+## The problem
+
+New York tenants file hundreds of thousands of heat complaints every winter: 341,824 to 311 between October 2025 and May 2026, and 22,784 in the first 17 days of December 2026 alone (NYC Open Data, dataset `erm2-nwe9`, counted by us). The building you are about to rent has a public record of all of it, plus every problem a city inspector found and who owns it. But that record lives in four datasets with tax-lot ids and codes like "class C", and nobody reads it before signing.
+
+A chat assistant does not fix this. Ask one "will I have heat in this building?" and you get a paragraph, sometimes with numbers it made up. A renter needs to see the winter at a glance, tap to a different winter, filter to pests, put two buildings side by side and send the result to a roommate.
+
+## What it does
+
+1. **Paste a listing, a link or an address.** Lodgic pulls the street address out of the text (the model may only return an address that appears word for word in the listing), looks it up in NYC GeoSearch and asks you to confirm the building.
+2. **See the record at once.** The first screen is built from the city's data without a model call: a one-line verdict, a day-by-day heat calendar for last winter, a comparison with buildings of the same size in the same ZIP code, and every problem inspectors found in the last three years, rewritten in plain words ("Mice or rats", "Peeling lead paint") with the city's wording one tap away.
+3. **Ask anything.** "Any pests or mold?", "Is it getting better or worse?", "What should I ask the landlord?", "Compare it with 21-52 Crescent Street". The model answers by editing the screen in place, in OpenUI Lang, while it streams.
+4. **Tap without waiting.** The winter picker, problem filters and open-only switch change what the screen shows instantly. They re-run data queries; they never ask the model.
+5. **Share a board.** Every search lives on a board with a link. Roommates who open it see the same screens arrive live, save buildings, vote and leave notes. No sign-in. Each night Lodgic re-checks saved buildings and flags new heat complaints or problems.
+
+<p align="center"><img src="docs/screens/compare.png" alt="Two buildings side by side, each with its heat calendar and open problems" width="860"></p>
+
+## How OpenUI does the work
+
+Lodgic has its own small component library (18 components) defined with `@openuidev/react-lang`: `Screen`, `BuildingCard`, `Verdict`, `HeatCalendar`, `WinterPicker`, `ProblemFilter`, `ProblemList`, `SeverityBars`, `TrendChart`, `LandlordChecklist`, `Compare`, `FollowUps` and a few more ([`src/openui/library.tsx`](src/openui/library.tsx)). The system prompt is generated from that library with `generateSystemPrompt`, plus Lodgic's tools, examples and rules ([`shared/prompt.ts`](shared/prompt.ts)).
+
+The model never writes a number. A typical answer looks like this:
+
+```
+root = Screen("Pests and mold", [card, verdict, filters, toggle, list, next])
+$category = "pests"
+$openOnly = false
+toggle = OpenOnlyToggle("openOnly", $openOnly)
+list = ProblemList(probs, $category, $openOnly)
+next = FollowUps(["Show mold instead", "What should I ask the landlord?"])
+```
+
+- **`Query()` for every number.** Components receive tool results (`Query("heat", {bbl, winter: $winter})`), which the browser fetches from Convex actions. The model chooses what to show; the city's data decides what it says. The verdict line is computed by code from the three records.
+- **`$variables` for instant filters.** `$winter`, `$category` and `$openOnly` are bound to pickers. A tap re-runs the query or re-filters the list with no model call; the screen says "Updates instantly, no AI needed".
+- **Incremental edits.** Follow-ups use edit mode: the model writes only the statements that change, and the server merges them into the current program with `mergeStatements`. Comparing two buildings turns the one-column record into two columns in place.
+- **`Mutation()` and `@Run`.** "Save both to the board" is a generated button that runs two `save_building` mutations.
+- **Validation and repair.** Every program is parsed with `createParser` against the library's JSON schema. If a statement is broken, the model is asked once to rewrite only the broken statements; a program that queries a building id the server didn't give it is rejected.
+
+## How it works
+
+```
+ browser (React, Vite)                      Convex                                   outside
+ ─────────────────────                      ──────                                   ───────
+ paste box ──────────── resolve.fromText ──▶ action: read link, extract address ───▶ GeoSearch, Gemini (JSON)
+ board page ◀── useQuery(boards.thread) ─── answers table (one row per screen)
+ ask box ────────────── answers.ask ───────▶ mutation: rate limit, insert row,
+                                             schedule compose
+                                             action compose: prompt + model chain ──▶ Gemini, Groq (stream)
+                                               every 300 ms: merge complete lines,
+                                               patch the row ──▶ every open phone re-renders
+ Renderer(Query) ────── records.heat etc. ─▶ actions with cache table ─────────────▶ NYC Open Data (311, violations,
+                                                                                      PLUTO, registrations)
+ board cards ◀───────── boards.saved ─────── crons: nightly re-check, heat-data check ▶ Sentry cron monitor
+```
+
+- **Streaming through Convex.** The model's output is written into the board's `answers` row as it arrives (complete lines only, every 300 ms). Every browser on the board renders that row through a live `useQuery`, so a roommate on another phone sees the screen build at the same moment.
+- **Model chain.** gemini-3.5-flash-lite first, then gemini-3.1-flash-lite, then openai/gpt-oss-120b on Groq. The next model takes over on an error or if no token arrives within 3.5 s. On Dec 18 Gemini returned HTTP 503 on 8 of 13 first attempts in our probe, and on Dec 19 the free-tier daily quota for 3.5-flash-lite ran out, so this is not hypothetical.
+- **Answer cache.** The same question on the same screen reuses the earlier program; the numbers are still fetched fresh.
+- **City data.** Results are cached in a Convex table. When NYC Open Data is down (it returned HTTP 503 for hours on Dec 19), Lodgic retries once and then serves the last good copy.
+- **Abuse limits.** `@convex-dev/rate-limiter` caps answers per visitor and overall, since the demo has no sign-in.
+
+Convex features used: schema and indexes, queries, mutations, actions, scheduled functions, crons, realtime queries, the rate-limiter component.
+
+### Sentry
+
+The browser uses `@sentry/react` (errors, tracing, replay on error) and reports OpenUI render errors. The Convex backend sends Sentry envelopes directly ([`convex/lib/sentry.ts`](convex/lib/sentry.ts)): an exception for every failed data source, a transaction per answer with model, first-token time, fallback and repair flags, a warning whenever a program needs repair, a cron monitor check-in for the nightly re-check, and an error if the city's heat complaints drop to zero citywide during heat season. That last one exists because NYC renamed the complaint type from "HEAT/HOT WATER" to "Heat/Hot Water" on Dec 1, 2026; a case-sensitive query would have silently shown every building as warm.
+
+### Monid and Firecrawl (optional)
+
+With `MONID_API_KEY` set, a `NeighbourTalk` component shows Reddit threads and Google Maps reviews about the building through Monid, each with its cost receipt, clearly separated from city records. With `FIRECRAWL_API_KEY` set, pasted listing links from sites that block plain requests are read through Firecrawl. Without the keys, both are off and everything else works.
+
+## Evaluation
+
+Frozen task sets live in [`eval/tasks/`](eval/tasks/); results in [`eval/results/`](eval/results/). Run `npm run eval -- generation` and `npm run eval -- resolution`.
+
+_Results are added after the run; see [eval/results/](eval/results/)._
+
+## Run it locally
+
+Needs Node 20+, a Gemini API key and a Groq API key.
+
+```bash
+git clone <this repo> && cd lodgic
+npm install
+npx convex dev --once            # creates a local or cloud Convex deployment and writes .env.local
+npx convex env set GEMINI_API_KEY <key>
+npx convex env set GROQ_API_KEY <key>
+npm run dev                      # Convex + Vite on http://localhost:5173
+```
+
+Optional keys are listed in [`.env.example`](.env.example). Tests: `npm test` (unit), `npm run test:e2e` (browser, needs the dev servers running).
+
+## Project layout
+
+```
+src/openui/        library.tsx (component definitions), views.tsx (renderers), context.ts
+src/pages/         Landing (paste, confirm), Board (screen, ask box, shared board)
+src/components/    LiveScreen (Renderer + Convex tool provider), Tour, TopBar
+convex/            answers.ts (streaming compose), boards.ts, records.ts (Query tools),
+                   resolve.ts, crons.ts, lib/ (data sources, model chain, Sentry, Monid)
+shared/            prompt, program checks, records logic, verdict, plain-words rules
+eval/              frozen tasks, runner, results
+tests/             unit tests (Vitest), browser tests (Playwright)
+```
+
+## Limits
+
+- New York City only. The records cover buildings with three or more homes best; small houses often have little or nothing on file.
+- Records lag by a few days, and 311 complaints are reports, not findings. Lodgic keeps complaints (what people reported) and violations (what inspectors found) apart and never merges their counts.
+- Lodgic shows the registered corporate owner only, never the names of individual officers.
+- It doesn't give legal advice, and it doesn't judge owners. It shows what's on file and how it compares.
+
+## Credits
+
+Data: [NYC Open Data](https://opendata.cityofnewyork.us) (311 service requests, housing maintenance code violations, multiple dwelling registrations, PLUTO) and [NYC Planning Labs GeoSearch](https://geosearch.planninglabs.nyc). Owner links go to [JustFix's Who Owns What](https://whoownswhat.justfix.org); the [nycdb](https://github.com/nycdb/nycdb) project showed us how these datasets fit together. Fonts: Public Sans, Newsreader, IBM Plex Mono.
+
+Lodgic isn't affiliated with the City of New York or JustFix.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

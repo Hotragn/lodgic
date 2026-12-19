@@ -1,0 +1,1 @@
+{"root":["./vite.config.ts","./scripts/build-spec.tsx","./eval/run.ts","./tests/e2e/flow.spec.ts","./tests/unit/program.test.ts","./tests/unit/records.test.ts","./tests/unit/verdict.test.ts","./playwright.config.ts"],"version":"5.9.3"}

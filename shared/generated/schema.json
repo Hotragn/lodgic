@@ -146,7 +146,7 @@
         "children"
       ],
       "additionalProperties": false,
-      "description": "The whole answer. Title is short and plain (an address, or 'Side by side')."
+      "description": "The whole answer. Title names what the answer is about in a few plain words, like 'The record', 'Heat, winter by winter' or 'Side by side'. Never put numbers in it."
     },
     "BuildingCard": {
       "type": "object",

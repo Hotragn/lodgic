@@ -4,13 +4,15 @@ import { action } from "./_generated/server";
 import { Services } from "./lib/context";
 import { LlmClient } from "./lib/llm";
 import { limiter } from "./limits";
+import { sentry } from "./lib/sentry";
 import { extractVerbatimAddress, looksLikeAddress } from "../shared/address";
 
 const EXTRACT_SYSTEM = `You read New York City apartment listings. Return JSON only:
 {"address": string|null, "unit": string|null, "borough": string|null, "rent": number|null, "bedrooms": number|null}
 Rules: "address" must be copied exactly as it appears in the text (house number and street). If the listing gives only a neighborhood or cross streets, return null for address. Never guess a house number.`;
 
-async function pageText(url: string): Promise<string> {
+/** Listing sites often block plain server requests (StreetEasy and Zillow returned 403 in our probe). */
+async function directText(url: string): Promise<string> {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 7000);
   try {
@@ -25,6 +27,42 @@ async function pageText(url: string): Promise<string> {
   }
 }
 
+/** Firecrawl renders the page like a browser and returns its main text. Optional: needs FIRECRAWL_API_KEY. */
+async function firecrawlText(url: string): Promise<string> {
+  const key = process.env.FIRECRAWL_API_KEY;
+  if (!key) return "";
+  const started = Date.now();
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 20_000);
+  let ok = false;
+  try {
+    const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
+      method: "POST",
+      signal: ctrl.signal,
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify({ url, formats: ["markdown"], onlyMainContent: true }),
+    });
+    if (!res.ok) throw new Error(`firecrawl returned HTTP ${res.status}`);
+    const body = (await res.json()) as { data?: { markdown?: string } };
+    ok = true;
+    return (body.data?.markdown ?? "").replace(/\s+/g, " ").slice(0, 12000);
+  } catch (err) {
+    await sentry.exception(err, { source: "firecrawl" });
+    return "";
+  } finally {
+    clearTimeout(t);
+    await sentry.span("source.firecrawl", "/v2/scrape", started, Date.now(), ok);
+  }
+}
+
+async function pageText(url: string): Promise<{ text: string; via: "direct" | "firecrawl" | null }> {
+  const direct = await directText(url);
+  if (looksLikeAddress(direct)) return { text: direct, via: "direct" };
+  const rendered = await firecrawlText(url);
+  if (rendered) return { text: rendered, via: "firecrawl" };
+  return direct ? { text: direct, via: "direct" } : { text: "", via: null };
+}
+
 export const fromText = action({
   args: { text: v.string(), visitor: v.optional(v.string()) },
   handler: async (ctx, { text, visitor }) => {
@@ -34,9 +72,10 @@ export const fromText = action({
     let source = input;
     let fetched = false;
     if (/^https?:\/\/\S+$/.test(input)) {
-      source = await pageText(input);
+      const page = await pageText(input);
+      source = page.text;
       fetched = source.length > 0;
-      if (!fetched) return { candidates: [], note: "That site does not let us read the page. Paste the listing text or the address instead." };
+      if (!fetched) return { candidates: [], note: "That site doesn't let us read its pages. Copy the listing text and paste it here instead." };
     }
     let address: string | null = null;
     let unit: string | null = null;
