@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** gemini-3.5-flash-lite, gemini-3.1-flash-lite, openai/gpt-oss-120b (Groq)
 - **Started:** 2026-12-18T13:00:00Z
-- **Last updated:** 2026-12-20T18:09:13Z
+- **Last updated:** 2026-12-20T21:29:07Z
 
 ## Partner evidence
 
@@ -65,3 +65,9 @@ nothing is removed, the board card is labelled, and presence forgets closed tabs
 Added a free-form evaluation set that also checks filter state
 (`shared/program.ts`, `shared/address.ts`, `convex/answers.ts`, `convex/boards.ts`,
 `eval/tasks/generation-freeform.json`).
+
+### 2026-12-20 - abf8e3c
+Ran the free-form evaluation on the fixed code (34 of 36), added a `summarize`
+command to the eval runner, and added gpt-oss-20b as a last Groq fallback after
+both Gemini models and gpt-oss-120b used up their free daily requests
+(`eval/results/generation-freeform.json`, `convex/lib/llm.ts`, `eval/run.ts`).
