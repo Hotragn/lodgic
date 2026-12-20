@@ -171,14 +171,28 @@ async function generation(file = "generation.json", withChat = true) {
     }
   }
 
+  const summary = summarize(rows, sha256, new Date().toISOString());
+  writeFileSync(join(OUT, process.env.EVAL_OUT ?? (slice ? file.replace(".json", "-slice.json") : file)), JSON.stringify({ summary, rows }, null, 2) + "\n");
+  console.log(JSON.stringify(summary, null, 2));
+}
+
+/** The summary block of a generation results file. Also used by `summarize` to recompute an existing file. */
+function summarize(rows: any[], sha256: string, run: string) {
+  // A one-statement patch (say `$winter = 2026`) only completes when the stream ends, so the screen
+  // changes at the end of the answer. Count that as its first visible change.
+  for (const r of rows) {
+    if (r.totalMs === undefined || r.firstScreenChangeMs !== null || !r.patch) continue;
+    const base = recordProgram(r.building, lastFullWinter());
+    if (applyPatch(base, r.patch) !== base) r.firstScreenChangeMs = r.totalMs;
+  }
   const ok = rows.filter((r) => r.totalMs !== undefined);
   // A timer that runs across the test machine sleeping reads in minutes or hours. Those rows stay in
   // the file, flagged, and are left out of the timing percentiles only.
   for (const r of ok) if (r.totalMs > 600_000) r.clockJump = true;
   const timed = ok.filter((r) => !r.clockJump);
   const chat = rows.filter((r) => r.chat?.totalMs !== undefined);
-  const summary = {
-    run: new Date().toISOString(),
+  return {
+    run,
     tasks: rows.length,
     taskSetSha256: sha256,
     lodgic: {
@@ -208,8 +222,6 @@ async function generation(file = "generation.json", withChat = true) {
     },
     misses: rows.filter((r) => !r.success).map((r) => ({ building: r.building, question: r.question, validFirstTry: r.validFirstTry, valid: r.valid, forbidden: r.forbidden, vars: r.vars?.filter((v: { ok: boolean }) => !v.ok), needsMet: r.needsMet, typedNumbers: r.typedNumbers, inventedIds: r.inventedIds, errors: r.errors, unresolved: r.unresolved, error: r.error })),
   };
-  writeFileSync(join(OUT, slice ? file.replace(".json", "-slice.json") : file), JSON.stringify({ summary, rows }, null, 2) + "\n");
-  console.log(JSON.stringify(summary, null, 2));
 }
 
 // ---------------- resolution ----------------
@@ -253,4 +265,16 @@ async function resolution() {
 }
 
 const which = process.argv[2] ?? "generation";
-await (which === "resolution" ? resolution() : which === "freeform" ? generation("generation-freeform.json", false) : generation());
+// EVAL_CHAT=0 skips the plain-chat baseline; EVAL_OUT names the results file (default: the task file's name).
+const chat = process.env.EVAL_CHAT !== "0";
+if (which === "summarize") {
+  // npm run eval -- summarize generation-freeform.json: recompute the summary of a results file with the current rules.
+  const name = process.argv[3];
+  const path = join(OUT, name);
+  const d = JSON.parse(readFileSync(path, "utf8"));
+  d.summary = summarize(d.rows, d.summary.taskSetSha256, d.summary.run);
+  writeFileSync(path, JSON.stringify({ summary: d.summary, rows: d.rows }, null, 2) + "\n");
+  console.log(JSON.stringify(d.summary, null, 2));
+} else {
+  await (which === "resolution" ? resolution() : which === "freeform" ? generation("generation-freeform.json", false) : generation("generation.json", chat));
+}

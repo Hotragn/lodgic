@@ -44,6 +44,7 @@ next = FollowUps(["Show mold instead", "What should I ask the landlord?"])
 - **Incremental edits.** Follow-ups use edit mode: the model writes only the statements that change, and the server merges them into the current program with `mergeStatements`. Comparing two buildings turns the one-column record into two columns in place.
 - **`Mutation()` and `@Run`.** In a comparison the model can add a "Save both to the board" button that runs two `save_building` mutations (it did in 3 of 8 comparisons in the eval). Every building card also has its own Save.
 - **Validation and repair.** Every program is parsed with `createParser` against the library's JSON schema. If a statement is broken, the model is asked once to rewrite only the broken statements; a program that queries a building id the server didn't give it is rejected.
+- **No blank frames, no stale state.** While an answer streams, a new `root` isn't shown until the first part it lists has arrived, so the old screen stays up instead of flashing empty. Each answer mounts its own `Renderer`, so it starts from the filter values it declares rather than the ones tapped on the previous screen; query results are kept in the page for five minutes, so that costs no reload. When the answer is done, code removes a `WinterPicker` that would control nothing and any follow-up chip that repeats the question just asked ([`shared/program.ts`](shared/program.ts)).
 
 ## How it works
 
@@ -63,7 +64,7 @@ next = FollowUps(["Show mold instead", "What should I ask the landlord?"])
 ```
 
 - **Streaming through Convex.** The model's output is written into the board's `answers` row as it arrives (complete lines only, every 300 ms). Every browser on the board renders that row through a live `useQuery`, so a roommate on another phone sees the screen build at the same moment.
-- **Model chain.** gemini-3.5-flash-lite first, then gemini-3.1-flash-lite, then openai/gpt-oss-120b on Groq. The next model takes over on an error or if no token arrives within 3.5 s. A model that hits its quota is skipped until the quota window it reports has passed, and if every model is rate-limited for only a few seconds, Lodgic waits once and tries again. On Dec 18 Gemini returned HTTP 503 on 8 of 13 first attempts in our probe, and on Dec 19 the free-tier daily quota for 3.5-flash-lite ran out, so this is not hypothetical.
+- **Model chain.** gemini-3.5-flash-lite first, then gemini-3.1-flash-lite, then openai/gpt-oss-120b and openai/gpt-oss-20b on Groq. The next model takes over on an error or if no token arrives within 3.5 s. A model that hits its quota is skipped until the quota window it reports has passed, and if every model is rate-limited for only a few seconds, Lodgic waits once and tries again. On Dec 18 Gemini returned HTTP 503 on 8 of 13 first attempts in our probe; on Dec 19 the free-tier daily quota for 3.5-flash-lite ran out; on Dec 20, after a day of evaluation runs, both Gemini models and Groq's free allowance of 100 requests a day for gpt-oss-120b ran out. Free tiers are fine for trying Lodgic, but a public demo needs a paid key.
 - **Answer cache.** The same question on the same screen reuses the earlier program; the numbers are still fetched fresh.
 - **City data.** Results are cached in a Convex table. When NYC Open Data is down (it returned HTTP 503 for hours on Dec 19), Lodgic retries once and then serves the last good copy.
 - **Abuse limits.** `@convex-dev/rate-limiter` caps answers per visitor and overall, since the demo has no sign-in.
@@ -80,7 +81,7 @@ With `MONID_API_KEY` set, a `NeighbourTalk` component shows Reddit threads and G
 
 ## Evaluation
 
-Two frozen task sets in [`eval/tasks/`](eval/tasks/), run on December 20, 2026. Raw results, including every generated patch and every plain-chat answer, are in [`eval/results/`](eval/results/). Run them with `npm run eval -- generation` and `npm run eval -- resolution`.
+Three frozen task sets in [`eval/tasks/`](eval/tasks/), run on December 20, 2026. Raw results, including every generated patch and every plain-chat answer, are in [`eval/results/`](eval/results/). Run them with `npm run eval -- generation`, `npm run eval -- freeform` and `npm run eval -- resolution`.
 
 **Finding the building** (`resolution.json`, 40 tasks). 40 real tax lots with three or more homes, 8 from each of five community districts (Upper East Side, Parkchester, Crown Heights, Woodhaven, St. George), picked with a fixed seed from MapPLUTO. 30 are typed addresses in the styles people use ("437 E 74th St, Manhattan"), 10 are short listing texts with the address inside. Each goes through the app's own `resolve.fromText` action.
 
@@ -94,7 +95,7 @@ After adding two guards (a candidate must have the house number that was typed, 
 
 The addresses come from the city's own address file, reformatted. Real listings are messier, and listing links that need Firecrawl weren't part of this run.
 
-**Answering follow-ups** (`generation.json`, 40 tasks). 8 real buildings across four boroughs, 5 questions each: "Will I have heat this winter?", "Any pests or mold?", "Is it getting better or worse?", "What should I ask the landlord?" and a comparison with the next building in the list. Each task starts from the first record screen and runs the same prompt, model chain, patch merge and checks as the app. A task succeeds when the merged program is valid, contains the components that question needs (for example `HeatCalendar` for heat, `Compare` for a comparison), has no number the model typed itself, and queries no building id it wasn't given.
+**Answering follow-ups** (`generation.json`, 40 tasks). 8 real buildings across four boroughs, 5 questions each: "Will I have heat this winter?", "Any pests or mold?", "Is it getting better or worse?", "What should I ask the landlord?" and a comparison with the next building in the list. Each task starts from the first record screen and runs the same prompt, model chain, patch merge and checks as the app. This run used the prompt as of commit `c518df1`, before the review fixes below. A task succeeds when the merged program is valid, contains the components that question needs (for example `HeatCalendar` for heat, `Compare` for a comparison), has no number the model typed itself, and queries no building id it wasn't given.
 
 | | Lodgic |
 |---|---|
@@ -111,6 +112,18 @@ The addresses come from the city's own address file, reformatted. Real listings 
 Timings are over 39 answers: the machine running the eval went to sleep during one comparison, and its timer reads 58 minutes. That row is still in the results file. The slowest of the 39 took 12.0 s: its first change reached the screen at 2.0 s, then Gemini took ten more seconds to finish a 265-character patch.
 
 Comparisons offered the "Save both to the board" button (a generated `Mutation`) in 3 of 8 answers. For the heat question the model kept last winter, the full one, in all 8.
+
+**After the final review.** A judge-panel review on December 20 found follow-ups that kept the previous screen's filters, screens with a winter picker that controlled nothing, and a pests-or-mold answer that showed pests only. We fixed those (see [`shared/program.ts`](shared/program.ts) and the prompt rules), made the check stricter, and wrote a second, free-form task set ([`generation-freeform.json`](eval/tasks/generation-freeform.json)): 12 questions that aren't the app's own chips, on 3 buildings. Each also checks the filter state the answer should leave: `$category` for "any mold?", `$openOnly` for "only the open problems", last winter for "will I be cold this winter?" and the current one for "has the heat gone out so far this winter?", and no online-reviews component while reviews are switched off. The stricter check also counts only components the screen actually shows, not statements left over from the previous screen.
+
+| Free-form set, after the fixes | |
+|---|---|
+| Task success | 34 / 36 |
+| Valid program on the first try | 35 / 35 answered |
+| Numbers typed by the model, invented building ids | 0, 0 |
+| First visible change to the screen | p50 841 ms, p95 6,060 ms |
+| Model | gpt-oss-120b on Groq for all 35 (both Gemini models were out of free quota) |
+
+The two misses: one question got no answer because Groq's rate limit was hit, and for "Is there a pest or mold problem here?" on one building the model set the filter to pests instead of all. One answer to "Will I be cold this winter?" returned the record screen unchanged; it passes, since that screen already shows last winter's heat, but it isn't a new screen. We couldn't re-run the original 40 tasks on the fixed code the same day: both Gemini models and Groq's gpt-oss-120b had used up their free daily requests. A 5-task check of gpt-oss-20b, now the last model in the chain, passed 5 of 5 ([`probe-gpt-oss-20b.json`](eval/results/probe-gpt-oss-20b.json)).
 
 **Plain-chat baseline.** The same model chain answered the same 40 questions as plain text, given the same short summary Lodgic gives the model (homes, year built, last winter's heat complaints and how that ranks against similar buildings). Its answers were quick (first token p50 498 ms, whole answer p50 1,008 ms) and mostly accurate about what they were given: 34 of 40 repeated a figure from the summary, and the one figure we flagged ("over 4 complaints per apartment") was its own correct arithmetic. But that summary is all it can know. It can't show which days the heat was out, which problems are still open or how the building changed over the years; it can't be filtered, and nobody can tap through it. In an earlier run with the city's API down and no summary, it mostly wrote general heat-law text or said it couldn't see the building's records.
 

@@ -1,0 +1,170 @@
+{
+  "summary": {
+    "run": "2026-12-20T21:27:09.782Z",
+    "tasks": 5,
+    "taskSetSha256": "51de7b8c4ae70a57dc600567267bddb41f67ac3243835eaa03dea50054623a20",
+    "lodgic": {
+      "answered": 5,
+      "validFirstTry": 5,
+      "validAfterRepair": 5,
+      "factsGiven": 5,
+      "neededComponentsPresent": 5,
+      "answersWithModelTypedNumbers": 0,
+      "answersWithInventedBuildingIds": 0,
+      "taskSuccess": 5,
+      "timedAnswers": 5,
+      "excludedClockJumps": 0,
+      "firstTokenMs": {
+        "p50": 546,
+        "p95": 1123
+      },
+      "firstScreenChangeMs": {
+        "p50": 401,
+        "p95": 1160,
+        "answersWithoutAVisibleChange": 1
+      },
+      "totalMs": {
+        "p50": 600,
+        "p95": 1160
+      },
+      "models": {
+        "openai/gpt-oss-20b": 5
+      },
+      "patchChars": {
+        "p50": 160
+      }
+    },
+    "plainChat": {
+      "answered": 0,
+      "answersWithRecordClaims": 0,
+      "answersWithUnsourcedRecordClaims": 0,
+      "unsourcedRecordClaimsTotal": 0,
+      "firstTokenMs": {
+        "p50": null,
+        "p95": null
+      },
+      "totalMs": {
+        "p50": null,
+        "p95": null
+      }
+    },
+    "misses": []
+  },
+  "rows": [
+    {
+      "building": "1010580011",
+      "question": "heat",
+      "factsGiven": true,
+      "model": "openai/gpt-oss-20b",
+      "fallback": true,
+      "firstTokenMs": 1123,
+      "firstScreenChangeMs": 1160,
+      "totalMs": 1160,
+      "validFirstTry": true,
+      "valid": true,
+      "repairMs": null,
+      "errors": [],
+      "unresolved": [],
+      "needsMet": true,
+      "forbidden": [],
+      "vars": [],
+      "typedNumbers": [],
+      "inventedIds": [],
+      "patchChars": 160,
+      "success": true,
+      "patch": "next = FollowUps([\"Any pests or mold?\", \"Is it getting better or worse?\", \"What should I ask the landlord?\", \"How does this building compare to similar ones?\"])"
+    },
+    {
+      "building": "1010580011",
+      "question": "pests",
+      "factsGiven": true,
+      "model": "openai/gpt-oss-20b",
+      "fallback": true,
+      "firstTokenMs": 575,
+      "firstScreenChangeMs": null,
+      "totalMs": 600,
+      "validFirstTry": true,
+      "valid": true,
+      "repairMs": null,
+      "errors": [],
+      "unresolved": [],
+      "needsMet": true,
+      "forbidden": [],
+      "vars": [],
+      "typedNumbers": [],
+      "inventedIds": [],
+      "patchChars": 82,
+      "success": true,
+      "patch": "root = Screen(\"The record\", [card, verdict, picker, heatCal, filters, list, next])"
+    },
+    {
+      "building": "1010580011",
+      "question": "trend",
+      "factsGiven": true,
+      "model": "openai/gpt-oss-20b",
+      "fallback": true,
+      "firstTokenMs": 546,
+      "firstScreenChangeMs": 558,
+      "totalMs": 588,
+      "validFirstTry": true,
+      "valid": true,
+      "repairMs": null,
+      "errors": [],
+      "unresolved": [],
+      "needsMet": true,
+      "forbidden": [],
+      "vars": [],
+      "typedNumbers": [],
+      "inventedIds": [],
+      "patchChars": 145,
+      "success": true,
+      "patch": "root = Screen(\"The record\", [card, verdict, trendChart, next])\ntr = Query(\"trend\", {bbl: \"1010580011\"}, {series: []})\ntrendChart = TrendChart(tr)"
+    },
+    {
+      "building": "1010580011",
+      "question": "landlord",
+      "factsGiven": true,
+      "model": "openai/gpt-oss-20b",
+      "fallback": true,
+      "firstTokenMs": 368,
+      "firstScreenChangeMs": 394,
+      "totalMs": 451,
+      "validFirstTry": true,
+      "valid": true,
+      "repairMs": null,
+      "errors": [],
+      "unresolved": [],
+      "needsMet": true,
+      "forbidden": [],
+      "vars": [],
+      "typedNumbers": [],
+      "inventedIds": [],
+      "patchChars": 281,
+      "success": true,
+      "patch": "root = Screen(\"The record\", [card, verdict, picker, heatCal, filters, list, ask, next])\nqs = Query(\"questions\", {bbl: \"1010580011\"}, {items: []})\nask = LandlordChecklist(qs)\nnext = FollowUps([\"Will I have heat this winter?\", \"Any pests or mold?\", \"Is it getting better or worse?\"])"
+    },
+    {
+      "building": "1010580011",
+      "question": "compare",
+      "factsGiven": true,
+      "model": "openai/gpt-oss-20b",
+      "fallback": true,
+      "firstTokenMs": 387,
+      "firstScreenChangeMs": 401,
+      "totalMs": 714,
+      "validFirstTry": true,
+      "valid": true,
+      "repairMs": null,
+      "errors": [],
+      "unresolved": [],
+      "needsMet": true,
+      "forbidden": [],
+      "vars": [],
+      "typedNumbers": [],
+      "inventedIds": [],
+      "patchChars": 827,
+      "success": true,
+      "patch": "root = Screen(\"Side by side\", [picker, cmp, next])\n$winter = 2025\n$category = \"all\"\nbA = Query(\"building\", {bbl: \"1010580011\"}, {})\nhA = Query(\"heat\", {bbl: \"1010580011\", winter: $winter}, {days: []})\npA = Query(\"problems\", {bbl: \"1010580011\"}, {items: []})\nbB = Query(\"building\", {bbl: \"3013890016\"}, {})\nhB = Query(\"heat\", {bbl: \"3013890016\", winter: $winter}, {days: []})\npB = Query(\"problems\", {bbl: \"3013890016\"}, {items: []})\ncmp = Compare([colA, colB])\ncolA = Column([BuildingCard(bA), Verdict(bA, hA, pA), HeatCalendar(hA), ProblemList(pA, $category)])\ncolB = Column([BuildingCard(bB), Verdict(bB, hB, pB), HeatCalendar(hB), ProblemList(pB, $category)])\npicker = WinterPicker(\"winter\", $winter)\nnext = FollowUps([\"Which building has more heat complaints?\", \"Show only open problems\", \"What should I ask the landlord?\"])"
+    }
+  ]
+}

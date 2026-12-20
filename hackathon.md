@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** gemini-3.5-flash-lite, gemini-3.1-flash-lite, openai/gpt-oss-120b (Groq)
 - **Started:** 2026-12-18T13:00:00Z
-- **Last updated:** 2026-12-19T22:12:21Z
+- **Last updated:** 2026-12-20T18:09:13Z
 
 ## Partner evidence
 
@@ -49,3 +49,19 @@ districts) and ran it through the Convex `resolve.fromText` action: 40 of 40
 right on the first candidate. Added a cool-down and one short retry when every
 model is rate-limited, and re-counted the README's 311 figures
 (`eval/tasks/resolution.json`, `eval/results/resolution.json`, `convex/lib/llm.ts`).
+
+### 2026-12-20 - c518df1
+Ran the follow-up evaluation on the final prompt: 40 of 40 tasks right on the
+first try, no numbers typed by the model, next to a plain-chat baseline. Notices
+from inspectors now read in plain words in more cases, and the prompt keeps last
+winter for "will I have heat" questions (`eval/results/generation.json`,
+`shared/records.ts`, `shared/prompt.ts`).
+
+### 2026-12-20 - 0fc23d3
+Fixes from a final judge review. Each answer now starts from its own filter
+values, a streaming answer never shows a blank screen, addresses outside the city
+or with a different house number are turned away, a winter picker that controls
+nothing is removed, the board card is labelled, and presence forgets closed tabs.
+Added a free-form evaluation set that also checks filter state
+(`shared/program.ts`, `shared/address.ts`, `convex/answers.ts`, `convex/boards.ts`,
+`eval/tasks/generation-freeform.json`).

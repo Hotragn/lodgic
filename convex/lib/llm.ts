@@ -1,6 +1,7 @@
 // Model access. Models are tried in order; the next takes over when one errors (503 overload, 429 quota)
 // or has not produced a token within FIRST_TOKEN_MS. On Dec 18 Gemini returned HTTP 503 on 8 of 13 first
-// attempts; on Dec 19 the free-tier daily quota for gemini-3.5-flash-lite ran out. Hence a chain.
+// attempts; on Dec 19 the free-tier daily quota for gemini-3.5-flash-lite ran out, and on Dec 20 both Gemini
+// models and Groq's 100 requests a day for gpt-oss-120b ran out. Hence a chain.
 import { sentry } from "./sentry";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
@@ -10,7 +11,8 @@ export type ModelChoice = { provider: "gemini" | "groq"; model: string };
 const GEMINI_MODELS = (process.env.GEMINI_MODELS ?? "gemini-3.5-flash-lite,gemini-3.1-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
 export const CHAIN: ModelChoice[] = [
   ...GEMINI_MODELS.map((model) => ({ provider: "gemini" as const, model })),
-  { provider: "groq", model: process.env.GROQ_MODEL ?? "openai/gpt-oss-120b" },
+  // Groq's free tier allows 100 requests a day per model, so a second model adds a second allowance.
+  ...(process.env.GROQ_MODELS ?? process.env.GROQ_MODEL ?? "openai/gpt-oss-120b,openai/gpt-oss-20b").split(",").map((m) => ({ provider: "groq" as const, model: m.trim() })).filter((c) => c.model),
 ];
 
 const FIRST_TOKEN_MS = 3500;
