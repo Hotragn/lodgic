@@ -22,7 +22,7 @@ export const TOOLS: ToolSpec[] = [
 ];
 
 const RECORD = `root = Screen("The record", [card, verdict, picker, heatCal, filters, list, next])
-$winter = 2026
+$winter = 2025
 $category = "all"
 b = Query("building", {bbl: "3012340056"}, {})
 heat = Query("heat", {bbl: "3012340056", winter: $winter}, {days: []})
@@ -36,7 +36,7 @@ list = ProblemList(probs, $category)
 next = FollowUps(["Will I have heat this winter?", "Any pests or mold?", "Is it getting better or worse?", "What should I ask the landlord?"])`;
 
 const COMPARE = `root = Screen("Side by side", [cmp, picker, save, next])
-$winter = 2026
+$winter = 2025
 bA = Query("building", {bbl: "3012340056"}, {})
 hA = Query("heat", {bbl: "3012340056", winter: $winter}, {days: []})
 pA = Query("problems", {bbl: "3012340056"}, {items: []})
@@ -82,6 +82,7 @@ export const RULES = [
   "For a comparison, use one Compare with exactly two Columns that hold the same components in the same order, and one shared WinterPicker outside the Compare.",
   "Pick the components that answer the question. Heat or cold: HeatCalendar and TrendChart. Pests, mold, leaks, lead: ProblemFilter bound to $category with ProblemList. Getting better or worse: TrendChart. What to ask: LandlordChecklist. Reviews, noise, management, what tenants say: NeighbourTalk.",
   "When you edit, every name you use must already be in the current program or be defined in your patch. TrendChart, LandlordChecklist and NeighbourTalk need their own Query (trend, questions, neighbour_talk) if the current program has none.",
+  "Every statement name is used once. A Query and the component that shows it need different names, for example tr = Query(\"trend\", ...) and trendChart = TrendChart(tr).",
   "End every screen with FollowUps: two to four short questions the renter might ask next about these buildings.",
   "If the question is not about NYC buildings or their records, answer with a Screen holding one Note that says you can only answer questions about NYC buildings and their city records, and FollowUps.",
   "Never judge the owner or the building with words like bad, avoid, red flag or slumlord. Notes describe what to look at, not verdicts. Keep Notes to one short sentence, and use them rarely.",
@@ -126,7 +127,7 @@ export type PromptBuilding = { bbl: string; address: string; facts?: Record<stri
 export function userMessage(input: { question: string; winter: number; thisWinter?: number; buildings: PromptBuilding[]; saved: Array<{ bbl: string; address: string }>; program?: string }): string {
   const lines = [
     `Question: ${input.question}`,
-    `$winter default (last full winter): ${input.winter}${input.thisWinter && input.thisWinter !== input.winter ? `. The current winter, still in progress, is ${input.thisWinter}; use it only if the question is about this winter so far` : ""}`,
+    `$winter default (last full winter): ${input.winter}${input.thisWinter && input.thisWinter !== input.winter ? `. The current winter, still in progress, is ${input.thisWinter}; set $winter to it only if the renter asks what has happened so far this winter. A question about the coming months (\"will I have heat this winter?\") is best answered with the last full winter, so keep the default` : ""}`,
     `Buildings in this question (use these ids):`,
     ...input.buildings.map((b) => `- ${b.address}: bbl "${b.bbl}"${b.facts ? `; summary ${JSON.stringify(b.facts)}` : ""}`),
   ];

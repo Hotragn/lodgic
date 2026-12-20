@@ -35,3 +35,17 @@ a Sentry monitor, and unit tests. Convex features: schema, indexes, queries,
 mutations, actions, scheduled functions, crons, rate-limiter component
 (`convex/answers.ts`, `convex/boards.ts`, `convex/records.ts`, `convex/crons.ts`,
 `src/openui/library.tsx`).
+
+### 2026-12-19 - 652ccc4
+Added a model chain (two Gemini models, then Groq) after Gemini's free daily
+quota ran out, an answer cache in a Convex table, a stale-copy fallback for
+when NYC Open Data is down (it returned HTTP 503 for hours that evening), an
+optional Firecrawl reader for listing links, and the evaluation harness
+(`convex/lib/llm.ts`, `convex/lib/sources.ts`, `convex/resolve.ts`, `eval/run.ts`).
+
+### 2026-12-20 - abedc6e
+Froze the address-resolution task set (40 real tax lots from five community
+districts) and ran it through the Convex `resolve.fromText` action: 40 of 40
+right on the first candidate. Added a cool-down and one short retry when every
+model is rate-limited, and re-counted the README's 311 figures
+(`eval/tasks/resolution.json`, `eval/results/resolution.json`, `convex/lib/llm.ts`).

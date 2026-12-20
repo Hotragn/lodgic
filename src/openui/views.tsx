@@ -529,7 +529,7 @@ export const ProblemListView: R = ({ props }) => {
   return (
     <section className="card problems-card">
       <h3>Problems the city has on file{catLabel ? `: ${catLabel}` : ""}</h3>
-      <p className="caption">City inspections from the last three years{openOnly ? ", open only" : ""}.</p>
+      <p className="caption">{openOnly ? "Every problem still open, however old." : "Every problem still open, however old, and everything inspectors found in the last three years."}</p>
       {items.length === 0 ? (
         <p className="body-sm empty-group">{openOnly || cat ? "None match this filter." : "The city has no problems on file for this building in these years."}</p>
       ) : (

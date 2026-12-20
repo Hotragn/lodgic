@@ -12,7 +12,7 @@
 
 New York tenants file hundreds of thousands of heat complaints every winter: 341,824 to 311 between October 2025 and May 2026, and 24,627 in the first 17 days of December 2026 alone (NYC Open Data, dataset `erm2-nwe9`, counted by us on December 20, 2026; recent counts grow a little as late reports arrive). The building you are about to rent has a public record of all of it, plus every problem a city inspector found and who owns it. But that record lives in four datasets with tax-lot ids and codes like "class C", and nobody reads it before signing.
 
-A chat assistant does not fix this. Ask one "will I have heat in this building?" and you get a paragraph, sometimes with numbers it made up. A renter needs to see the winter at a glance, tap to a different winter, filter to pests, put two buildings side by side and send the result to a roommate.
+A chat assistant does not fix this. Ask one "will I have heat in this building?" and you get a paragraph about the city's heat law, or a note that it can't see the building's records (that is what the plain-chat baseline in our evaluation wrote). A renter needs to see the winter at a glance, tap to a different winter, filter to pests, put two buildings side by side and send the result to a roommate.
 
 ## What it does
 
@@ -42,7 +42,7 @@ next = FollowUps(["Show mold instead", "What should I ask the landlord?"])
 - **`Query()` for every number.** Components receive tool results (`Query("heat", {bbl, winter: $winter})`), which the browser fetches from Convex actions. The model chooses what to show; the city's data decides what it says. The verdict line is computed by code from the three records.
 - **`$variables` for instant filters.** `$winter`, `$category` and `$openOnly` are bound to pickers. A tap re-runs the query or re-filters the list with no model call; the screen says "Updates instantly, no AI needed".
 - **Incremental edits.** Follow-ups use edit mode: the model writes only the statements that change, and the server merges them into the current program with `mergeStatements`. Comparing two buildings turns the one-column record into two columns in place.
-- **`Mutation()` and `@Run`.** "Save both to the board" is a generated button that runs two `save_building` mutations.
+- **`Mutation()` and `@Run`.** In a comparison the model can add a "Save both to the board" button that runs two `save_building` mutations (it did in 3 of 8 comparisons in the eval). Every building card also has its own Save.
 - **Validation and repair.** Every program is parsed with `createParser` against the library's JSON schema. If a statement is broken, the model is asked once to rewrite only the broken statements; a program that queries a building id the server didn't give it is rejected.
 
 ## How it works
@@ -63,7 +63,7 @@ next = FollowUps(["Show mold instead", "What should I ask the landlord?"])
 ```
 
 - **Streaming through Convex.** The model's output is written into the board's `answers` row as it arrives (complete lines only, every 300 ms). Every browser on the board renders that row through a live `useQuery`, so a roommate on another phone sees the screen build at the same moment.
-- **Model chain.** gemini-3.5-flash-lite first, then gemini-3.1-flash-lite, then openai/gpt-oss-120b on Groq. The next model takes over on an error or if no token arrives within 3.5 s. On Dec 18 Gemini returned HTTP 503 on 8 of 13 first attempts in our probe, and on Dec 19 the free-tier daily quota for 3.5-flash-lite ran out, so this is not hypothetical.
+- **Model chain.** gemini-3.5-flash-lite first, then gemini-3.1-flash-lite, then openai/gpt-oss-120b on Groq. The next model takes over on an error or if no token arrives within 3.5 s. A model that hits its quota is skipped until the quota window it reports has passed, and if every model is rate-limited for only a few seconds, Lodgic waits once and tries again. On Dec 18 Gemini returned HTTP 503 on 8 of 13 first attempts in our probe, and on Dec 19 the free-tier daily quota for 3.5-flash-lite ran out, so this is not hypothetical.
 - **Answer cache.** The same question on the same screen reuses the earlier program; the numbers are still fetched fresh.
 - **City data.** Results are cached in a Convex table. When NYC Open Data is down (it returned HTTP 503 for hours on Dec 19), Lodgic retries once and then serves the last good copy.
 - **Abuse limits.** `@convex-dev/rate-limiter` caps answers per visitor and overall, since the demo has no sign-in.
@@ -80,9 +80,40 @@ With `MONID_API_KEY` set, a `NeighbourTalk` component shows Reddit threads and G
 
 ## Evaluation
 
-Frozen task sets live in [`eval/tasks/`](eval/tasks/); results in [`eval/results/`](eval/results/). Run `npm run eval -- generation` and `npm run eval -- resolution`.
+Two frozen task sets in [`eval/tasks/`](eval/tasks/), run on December 20, 2026. Raw results, including every generated patch and every plain-chat answer, are in [`eval/results/`](eval/results/). Run them with `npm run eval -- generation` and `npm run eval -- resolution`.
 
-_Results are added after the run; see [eval/results/](eval/results/)._
+**Finding the building** (`resolution.json`, 40 tasks). 40 real tax lots with three or more homes, 8 from each of five community districts (Upper East Side, Parkchester, Crown Heights, Woodhaven, St. George), picked with a fixed seed from MapPLUTO. 30 are typed addresses in the styles people use ("437 E 74th St, Manhattan"), 10 are short listing texts with the address inside. Each goes through the app's own `resolve.fromText` action.
+
+| | Result |
+|---|---|
+| Right building as the first candidate | 40 / 40 (typed addresses 30 / 30, listing texts 10 / 10) |
+| Time to candidates | p50 164 ms, p95 633 ms |
+
+The addresses come from the city's own address file, reformatted. Real listings are messier, and listing links that need Firecrawl weren't part of this run.
+
+**Answering follow-ups** (`generation.json`, 40 tasks). 8 real buildings across four boroughs, 5 questions each: "Will I have heat this winter?", "Any pests or mold?", "Is it getting better or worse?", "What should I ask the landlord?" and a comparison with the next building in the list. Each task starts from the first record screen and runs the same prompt, model chain, patch merge and checks as the app. A task succeeds when the merged program is valid, contains the components that question needs (for example `HeatCalendar` for heat, `Compare` for a comparison), has no number the model typed itself, and queries no building id it wasn't given.
+
+| | Lodgic |
+|---|---|
+| Task success | 40 / 40 |
+| Valid program on the first try (no repair round needed) | 40 / 40 |
+| Answers with a number the model typed | 0 |
+| Answers querying a building id the model wasn't given | 0 |
+| First token | p50 838 ms, p95 2,463 ms |
+| First visible change to the screen | p50 901 ms, p95 2,563 ms |
+| Whole answer | p50 1,198 ms, p95 3,312 ms |
+| Size of an answer (the patch) | p50 297 characters |
+| Models that answered | gemini-3.5-flash-lite 22, gemini-3.1-flash-lite 11, gpt-oss-120b on Groq 7 |
+
+Timings are over 39 answers: the machine running the eval went to sleep during one comparison, and its timer reads 58 minutes. That row is still in the results file. The slowest of the 39 took 12.0 s: its first change reached the screen at 2.0 s, then Gemini took ten more seconds to finish a 265-character patch.
+
+Comparisons offered the "Save both to the board" button (a generated `Mutation`) in 3 of 8 answers. For the heat question the model kept last winter, the full one, in all 8.
+
+**Plain-chat baseline.** The same model chain answered the same 40 questions as plain text, given the same short summary Lodgic gives the model (homes, year built, last winter's heat complaints and how that ranks against similar buildings). Its answers were quick (first token p50 498 ms, whole answer p50 1,008 ms) and mostly accurate about what they were given: 34 of 40 repeated a figure from the summary, and the one figure we flagged ("over 4 complaints per apartment") was its own correct arithmetic. But that summary is all it can know. It can't show which days the heat was out, which problems are still open or how the building changed over the years; it can't be filtered, and nobody can tap through it. In an earlier run with the city's API down and no summary, it mostly wrote general heat-law text or said it couldn't see the building's records.
+
+**Cost.** Each answer sends about 19,300 characters of prompt (the generated system prompt plus the current screen) and gets back about 300. The eval ran on free tiers and cost nothing. Winter pickers and filters cost nothing either, since they never call the model.
+
+**What isn't measured yet:** answers from real users, listing pages fetched through Firecrawl, and how roommates use a shared board.
 
 ## Run it locally
 

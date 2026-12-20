@@ -58,6 +58,8 @@ describe("plain words for city notices", () => {
     ["AND DEPT. RULES AND REGULATIONS. REMOVE THE ENCUMBRANCE OBSTRUCTING EGRESS FROM FIRE ESCAPES", "Fire escape blocked or unsafe"],
     ["§ 27-2056.6 ADM CODE CORRECT THE LEAD-BASED PAINT HAZARD", "Peeling lead paint"],
     [": PROPERLY REPAIR THE BROKEN GLASS PANE AT LOWER WINDOW SASH IN THE KITCHEN", "Broken window or window frame, kitchen"],
+    ["HMC ADM CODE: § 27-2017.4 ABATE THE INFESTATION CONSISTING OF VERMIN OBSERVED FLIES", "Insects or other vermin"],
+    ["§ 27-2011 ADM CODE REMOVE THE ACCUMULATION OF REFUSE AND/OR RUBBISH AND MAINTAIN IN A CLEAN CONDITION", "Garbage or rubbish building up"],
   ])("%s", (raw, plain) => {
     expect(plainDescription(raw)).toBe(plain);
   });
@@ -65,6 +67,9 @@ describe("plain words for city notices", () => {
     const s = plainDescription("§ 27-2005 ADM CODE SOMETHING UNUSUAL HAPPENED");
     expect(s).not.toMatch(/§|ADM CODE/);
     expect(s.length).toBeLessThanOrEqual(90);
+    for (const raw of ["HMC ADM CODE: § 27-2046.1 SOMETHING ELSE ENTIRELY", "MDL § 78 SOMETHING ELSE ENTIRELY", "RCNY § 25-101 SOMETHING ELSE ENTIRELY"]) {
+      expect(plainDescription(raw)).toBe("Something else entirely");
+    }
   });
   it("sorts notices into the filter categories", () => {
     expect(categorize("ROACHES IN KITCHEN")).toBe("pests");

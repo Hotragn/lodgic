@@ -35,7 +35,7 @@ export const CATEGORY_LABEL: Record<ProblemCategory, string> = {
 const CATEGORY_RULES: Array<[ProblemCategory, RegExp]> = [
   ["lead", /\blead\b|lead-based|lead based/i],
   ["heat", /\bheat|hot water|boiler|radiator|temperature/i],
-  ["pests", /roach|mice|mouse|rat\b|rats\b|rodent|vermin|bedbug|bed bug|insect|pest/i],
+  ["pests", /roach|mice|mouse|rat\b|rats\b|rodent|vermin|bedbug|bed bug|insect|pest|\bflies\b/i],
   ["mold", /\bmold|mould|mildew/i],
   ["leaks", /leak|plumbing|water supply|faucet|toilet|drain|sink|bathtub|basin|sewage|water closet/i],
   ["fire", /smoke detector|smoke alarm|carbon monoxide|fire|sprinkler|egress|fire escape/i],
@@ -57,6 +57,8 @@ const PLAIN_RULES: Array<[RegExp, string]> = [
   [/mice|mouse|rodent|\brats?\b/i, "Mice or rats"],
   [/roach/i, "Cockroaches"],
   [/bed ?bug/i, "Bedbugs"],
+  [/vermin|insect|\bflies\b|infestation/i, "Insects or other vermin"],
+  [/refuse|rubbish|garbage/i, "Garbage or rubbish building up"],
   [/mold|mould/i, "Mold"],
   [/leak/i, "Leak"],
   [/smoke detect|smoke alarm/i, "Missing or broken smoke alarm"],
@@ -79,7 +81,8 @@ const PLAIN_RULES: Array<[RegExp, string]> = [
 export function plainDescription(raw: string): string {
   const text = (raw || "").replace(/\s+/g, " ").trim();
   for (const [re, phrase] of PLAIN_RULES) if (re.test(text)) return withPlace(phrase, text);
-  let s = text.replace(/^§\s*[\d\-.,\s]+(adm\.?\s*code|admin code|hmc|mdl|rcny|hpd)?\s*/i, "");
+  // Drop a leading code reference in any of the city's forms: "§ 27-2005 ADM CODE", "HMC ADM CODE: § 27-2017.4", "MDL § 78".
+  let s = text.replace(/^(?:(?:hmc|mdl|rcny|hpd|adm\.?|admin|code)[\s:.]*)*§\s*[\d\-.,\s]+(?:(?:adm\.?|admin|code|hmc|mdl|rcny|hpd)\b[\s:.]*)*/i, "");
   s = s.replace(/^(and )?(dept\.? )?rules and regulations\.?\s*/i, "").replace(/^[\s:;.,-]+/, "");
   s = s.replace(/\s*located at.*$/i, "").replace(/\s*in the entire apartment.*$/i, "");
   s = s.toLowerCase();
