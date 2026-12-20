@@ -60,6 +60,9 @@ describe("plain words for city notices", () => {
     [": PROPERLY REPAIR THE BROKEN GLASS PANE AT LOWER WINDOW SASH IN THE KITCHEN", "Broken window or window frame, kitchen"],
     ["HMC ADM CODE: § 27-2017.4 ABATE THE INFESTATION CONSISTING OF VERMIN OBSERVED FLIES", "Insects or other vermin"],
     ["§ 27-2011 ADM CODE REMOVE THE ACCUMULATION OF REFUSE AND/OR RUBBISH AND MAINTAIN IN A CLEAN CONDITION", "Garbage or rubbish building up"],
+    ["566 (B) 27-2021.4 HMC: ABATE THE NUISANCE CONSISTING OF PESTS. EVIDENCE OF BEETLES", "Insects or other vermin"],
+    ["(B) HMC POST A PROPER NOTICE REGARDING RENT STABILIZATION LAW IN THE BUILDING", "Rent-stabilization notice not posted"],
+    ["§ 27-2005 ADM CODE REPLACE WITH NEW THE MISSING ESCUTCHEON PLATE AT RADIATOR PIPE IN THE BATHROOM", "Missing pipe cover plate, bathroom"],
   ])("%s", (raw, plain) => {
     expect(plainDescription(raw)).toBe(plain);
   });
@@ -67,7 +70,7 @@ describe("plain words for city notices", () => {
     const s = plainDescription("§ 27-2005 ADM CODE SOMETHING UNUSUAL HAPPENED");
     expect(s).not.toMatch(/§|ADM CODE/);
     expect(s.length).toBeLessThanOrEqual(90);
-    for (const raw of ["HMC ADM CODE: § 27-2046.1 SOMETHING ELSE ENTIRELY", "MDL § 78 SOMETHING ELSE ENTIRELY", "RCNY § 25-101 SOMETHING ELSE ENTIRELY"]) {
+    for (const raw of ["HMC ADM CODE: § 27-2046.1 SOMETHING ELSE ENTIRELY", "MDL § 78 SOMETHING ELSE ENTIRELY", "RCNY § 25-101 SOMETHING ELSE ENTIRELY", "566 (B) 27-2046.1 HMC: SOMETHING ELSE ENTIRELY", "(B) HMC SOMETHING ELSE ENTIRELY", "SOMETHING ELSE ENTIRELY. AT 3RD STORY, 2ND APARTMENT FROM NORTH"]) {
       expect(plainDescription(raw)).toBe("Something else entirely");
     }
   });

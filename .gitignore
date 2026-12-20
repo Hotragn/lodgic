@@ -13,3 +13,4 @@ eval/.cache/
 .DS_Store
 CLAUDE.md
 eval/results/*-slice.json
+*.tsbuildinfo

@@ -15,7 +15,7 @@ export const SAMPLES: Sample[] = [
   },
   {
     id: "as",
-    label: "1BR in Astoria",
+    label: "1BR in Astoria (a quiet one)",
     text: "Sample listing. Bright 1BR in Astoria, 21-52 Crescent Street, Queens. $2,300/month, available February. Heat and hot water included. Laundry in the building. Contact the broker to see it.",
   },
 ];

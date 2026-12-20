@@ -87,7 +87,10 @@ Two frozen task sets in [`eval/tasks/`](eval/tasks/), run on December 20, 2026. 
 | | Result |
 |---|---|
 | Right building as the first candidate | 40 / 40 (typed addresses 30 / 30, listing texts 10 / 10) |
-| Time to candidates | p50 164 ms, p95 633 ms |
+| Time to candidates, typed addresses | p50 156 ms, p95 485 ms |
+| Time to candidates, listing texts (a model pulls the address out) | p50 597 ms, p95 690 ms |
+
+After adding two guards (a candidate must have the house number that was typed, and an address that names a place outside the city is turned away), we ran the set again: still 40 / 40 ([`resolution-recheck.json`](eval/results/resolution-recheck.json)). Its timings aren't comparable: GeoSearch answers were cached from the first run, and the listing texts shared the model with another session (p50 2.2 s, slowest 9.4 s).
 
 The addresses come from the city's own address file, reformatted. Real listings are messier, and listing links that need Firecrawl weren't part of this run.
 

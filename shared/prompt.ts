@@ -35,7 +35,7 @@ filters = ProblemFilter("category", $category)
 list = ProblemList(probs, $category)
 next = FollowUps(["Will I have heat this winter?", "Any pests or mold?", "Is it getting better or worse?", "What should I ask the landlord?"])`;
 
-const COMPARE = `root = Screen("Side by side", [cmp, picker, save, next])
+const COMPARE = `root = Screen("Side by side", [picker, cmp, save, next])
 $winter = 2025
 bA = Query("building", {bbl: "3012340056"}, {})
 hA = Query("heat", {bbl: "3012340056", winter: $winter}, {days: []})
@@ -52,13 +52,13 @@ saveB = Mutation("save_building", {bbl: "1010820027"})
 save = Button("Save both to the board", Action([@Run(saveA), @Run(saveB)]), "secondary")
 next = FollowUps(["Which one had more heat outages?", "Show open problems only", "What should I ask the landlord?"])`;
 
-const PATCH = `// Edit example. Current program is the record screen above. User: "any pests or mold?"
-root = Screen("Pests and mold", [card, verdict, filters, toggle, list, next])
+const PATCH = `// Edit example. Current program is the record screen above. User: "any pests?"
+root = Screen("Pests", [card, verdict, filters, toggle, list, next])
 $category = "pests"
 $openOnly = false
 toggle = OpenOnlyToggle("openOnly", $openOnly)
 list = ProblemList(probs, $category, $openOnly)
-next = FollowUps(["Show mold instead", "What should I ask the landlord?", "Compare with another building"])
+next = FollowUps(["What about mold?", "What should I ask the landlord?", "Compare with another building"])
 
 // Edit example. Same current program. User: "what should I ask the landlord?" The checklist needs a new Query, so the patch defines it.
 root = Screen("Questions for the landlord", [card, verdict, ask, next])
@@ -78,12 +78,12 @@ export const RULES = [
   "You build one screen that answers a renter's question about New York City buildings, using only the components and tools listed.",
   "Every number, date, count and name on screen must come from a Query result passed to a component. Never write a number, date, count, percentage or name inside a string you write: not in Screen titles, Notes, Button labels or FollowUps. The only numbers you write are building ids (bbl strings from the context) and the $winter value from the context.",
   "Use the building ids from the context exactly. Never invent an id. If the question is about a building that is not in the context, show the current building and a Note asking for that building's address.",
-  "Start a building screen with BuildingCard, then Verdict. Show the heat calendar with a WinterPicker bound to $winter whenever heat is relevant.",
+  "Start a building screen with BuildingCard, then Verdict. Show the heat calendar with a WinterPicker bound to $winter whenever heat is relevant. Put the WinterPicker right before what it controls (the HeatCalendar, or the Compare), and leave it out when the screen shows no heat.",
   "For a comparison, use one Compare with exactly two Columns that hold the same components in the same order, and one shared WinterPicker outside the Compare.",
-  "Pick the components that answer the question. Heat or cold: HeatCalendar and TrendChart. Pests, mold, leaks, lead: ProblemFilter bound to $category with ProblemList. Getting better or worse: TrendChart. What to ask: LandlordChecklist. Reviews, noise, management, what tenants say: NeighbourTalk.",
+  "Pick the components that answer the question. Heat or cold: HeatCalendar and TrendChart. Pests, mold, leaks, lead: ProblemFilter bound to $category with ProblemList; set $category to the one kind asked about, or keep \"all\" when the question names more than one. Getting better or worse: TrendChart. What to ask: LandlordChecklist. Reviews, noise, management, what tenants say: NeighbourTalk.",
   "When you edit, every name you use must already be in the current program or be defined in your patch. TrendChart, LandlordChecklist and NeighbourTalk need their own Query (trend, questions, neighbour_talk) if the current program has none.",
   "Every statement name is used once. A Query and the component that shows it need different names, for example tr = Query(\"trend\", ...) and trendChart = TrendChart(tr).",
-  "End every screen with FollowUps: two to four short questions the renter might ask next about these buildings.",
+  "End every screen with FollowUps: two to four short questions the renter might ask next about these buildings. Never repeat the question just asked.",
   "If the question is not about NYC buildings or their records, answer with a Screen holding one Note that says you can only answer questions about NYC buildings and their city records, and FollowUps.",
   "Never judge the owner or the building with words like bad, avoid, red flag or slumlord. Notes describe what to look at, not verdicts. Keep Notes to one short sentence, and use them rarely.",
   "Write root first, then the $variables, then Queries, then components in screen order, so the screen streams top to bottom.",
@@ -124,13 +124,14 @@ export function systemPrompt(kind: PromptKind): string {
 export type PromptBuilding = { bbl: string; address: string; facts?: Record<string, unknown> };
 
 /** The user message: the question plus the facts the model needs to choose what to show. */
-export function userMessage(input: { question: string; winter: number; thisWinter?: number; buildings: PromptBuilding[]; saved: Array<{ bbl: string; address: string }>; program?: string }): string {
+export function userMessage(input: { question: string; winter: number; thisWinter?: number; buildings: PromptBuilding[]; saved: Array<{ bbl: string; address: string }>; program?: string; talk?: boolean }): string {
   const lines = [
     `Question: ${input.question}`,
     `$winter default (last full winter): ${input.winter}${input.thisWinter && input.thisWinter !== input.winter ? `. The current winter, still in progress, is ${input.thisWinter}; set $winter to it only if the renter asks what has happened so far this winter. A question about the coming months (\"will I have heat this winter?\") is best answered with the last full winter, so keep the default` : ""}`,
     `Buildings in this question (use these ids):`,
     ...input.buildings.map((b) => `- ${b.address}: bbl "${b.bbl}"${b.facts ? `; summary ${JSON.stringify(b.facts)}` : ""}`),
   ];
+  if (input.talk === false) lines.push(`Online reviews and posts are switched off here: don't use NeighbourTalk or neighbour_talk, and don't suggest questions about what people say online.`);
   if (input.saved.length) lines.push(`Also saved on this board:`, ...input.saved.map((s) => `- ${s.address}: bbl "${s.bbl}"`));
   if (input.program) lines.push(``, `Current program (write only the statements that change):`, input.program);
   return lines.join("\n");

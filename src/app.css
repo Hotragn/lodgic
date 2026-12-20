@@ -299,3 +299,15 @@ mark { background: var(--accent-soft); color: var(--ink); border-radius: var(--r
   .preview-frame { padding: var(--s-3); }
   .tour { left: 12px !important; right: 12px; width: auto; top: auto !important; bottom: 88px; }
 }
+
+/* Board header on small phones: short labels so it stays on one line. */
+.when-narrow { display: none; }
+@media (max-width: 480px) {
+  .when-wide { display: none; }
+  .when-narrow { display: inline; }
+}
+.spark-wrap { margin: var(--s-2) 0 0; }
+.spark-wrap figcaption { margin-top: var(--s-1); }
+.group-chevron { color: var(--muted); transition: transform 160ms ease; }
+.group-chevron[data-open] { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .group-chevron { transition: none; } }

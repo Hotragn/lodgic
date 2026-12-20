@@ -19,6 +19,19 @@ type Props = {
   onSaved?: () => void;
 };
 
+// Query results are kept for a few minutes in the page, so a new answer (which remounts the
+// Renderer to start from its own filter values) shows the records it already has at once.
+const RESULT_MS = 5 * 60_000;
+const results = new Map<string, { at: number; value: Promise<unknown> }>();
+function remembered(key: string, load: () => Promise<unknown>): Promise<unknown> {
+  const hit = results.get(key);
+  if (hit && Date.now() - hit.at < RESULT_MS) return hit.value;
+  const value = load();
+  results.set(key, { at: Date.now(), value });
+  value.catch(() => results.delete(key));
+  return value;
+}
+
 export function useTools(slug?: string, onSaved?: () => void) {
   const building = useAction(api.records.building);
   const heat = useAction(api.records.heat);
@@ -40,12 +53,12 @@ export function useTools(slug?: string, onSaved?: () => void) {
     return {
       saveBuilding,
       provider: {
-        building: (a: Record<string, unknown>) => building({ bbl: bblOf(a), visitor }),
-        heat: (a: Record<string, unknown>) => heat({ bbl: bblOf(a), winter: a.winter as number | string | undefined, visitor }),
-        problems: (a: Record<string, unknown>) => problems({ bbl: bblOf(a), visitor }),
-        trend: (a: Record<string, unknown>) => trend({ bbl: bblOf(a), visitor }),
-        questions: (a: Record<string, unknown>) => questions({ bbl: bblOf(a), visitor }),
-        neighbour_talk: (a: Record<string, unknown>) => talk({ bbl: bblOf(a), visitor }),
+        building: (a: Record<string, unknown>) => remembered(`building:${bblOf(a)}`, () => building({ bbl: bblOf(a), visitor })),
+        heat: (a: Record<string, unknown>) => remembered(`heat:${bblOf(a)}:${a.winter}`, () => heat({ bbl: bblOf(a), winter: a.winter as number | string | undefined, visitor })),
+        problems: (a: Record<string, unknown>) => remembered(`problems:${bblOf(a)}`, () => problems({ bbl: bblOf(a), visitor })),
+        trend: (a: Record<string, unknown>) => remembered(`trend:${bblOf(a)}`, () => trend({ bbl: bblOf(a), visitor })),
+        questions: (a: Record<string, unknown>) => remembered(`questions:${bblOf(a)}`, () => questions({ bbl: bblOf(a), visitor })),
+        neighbour_talk: (a: Record<string, unknown>) => remembered(`talk:${bblOf(a)}`, () => talk({ bbl: bblOf(a), visitor })),
         save_building: (a: Record<string, unknown>) => saveBuilding(bblOf(a)),
       } as Record<string, (args: Record<string, unknown>) => Promise<unknown>>,
     };

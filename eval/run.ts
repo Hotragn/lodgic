@@ -13,7 +13,7 @@ import { api } from "../convex/_generated/api";
 import { LlmClient } from "../convex/lib/llm";
 import { BuildingRecords, NycOpenData, type CacheStore } from "../convex/lib/sources";
 import { systemPrompt, userMessage, type PromptBuilding } from "../shared/prompt";
-import { applyPatch, checkProgram, cleanProgram, completeLines, modelNumbers, queriedBbls } from "../shared/program";
+import { applyPatch, checkProgram, cleanProgram, completeLines, modelNumbers, queriedBbls, reachable, rootReady, tidyScreen } from "../shared/program";
 import { recordProgram } from "../shared/templates";
 import { currentWinter, lastFullWinter } from "../shared/records";
 
@@ -40,12 +40,17 @@ const digits = (s: string) => s.match(/\d+/g) ?? [];
 
 // ---------------- generation ----------------
 
-type GenTasks = { buildings: Array<{ bbl: string; address: string }>; questions: Array<{ id: string; text: string; needs: string[] }> };
+type GenTasks = { buildings: Array<{ bbl: string; address: string }>; questions: Array<{ id: string; text: string; needs: string[]; forbid?: string[]; vars?: Record<string, string | boolean> }> };
 
 const CHAT_SYSTEM = "You are a helpful assistant for people renting apartments in New York City. Answer the renter's question about the building clearly and concisely.";
 
-async function generation() {
-  const { data, sha256 } = load<GenTasks>("generation.json");
+// The value a $variable has on the finished screen: set by the patch, or kept from the record screen.
+function varValue(program: string, name: string): string | null {
+  return new RegExp(`^\\$${name}\\s*=\\s*"?([\\w.-]+)"?`, "m").exec(program)?.[1] ?? null;
+}
+
+async function generation(file = "generation.json", withChat = true) {
+  const { data, sha256 } = load<GenTasks>(file);
   const records = new BuildingRecords(new NycOpenData(cache));
   const llm = new LlmClient();
   const winter = lastFullWinter();
@@ -70,8 +75,8 @@ async function generation() {
       const text = q.text.replace("{other}", other.address);
       const base = recordProgram(b.bbl, winter);
       const buildings: PromptBuilding[] = [{ bbl: b.bbl, address: b.address, facts }];
-      if (q.id === "compare") buildings.push({ bbl: other.bbl, address: other.address });
-      const user = userMessage({ question: text, winter, thisWinter: currentWinter(), buildings, saved: [], program: base });
+      if (q.text.includes("{other}")) buildings.push({ bbl: other.bbl, address: other.address });
+      const user = userMessage({ question: text, winter, thisWinter: currentWinter(), buildings, saved: [], program: base, talk: Boolean(process.env.MONID_API_KEY) });
       const row: any = { building: b.bbl, question: q.id, factsGiven: Boolean(facts) };
 
       // Lodgic: generated screen (edit of the first record screen)
@@ -88,7 +93,8 @@ async function generation() {
             out += d;
             if (firstChange === null) {
               const lines = completeLines(out);
-              if (lines && applyPatch(base, cleanProgram(lines)) !== base) firstChange = Date.now() - t0;
+              const merged = lines ? applyPatch(base, cleanProgram(lines)) : base;
+              if (merged !== base && rootReady(merged)) firstChange = Date.now() - t0;
             }
           }
           const totalMs = Date.now() - t0;
@@ -113,16 +119,24 @@ async function generation() {
             }
             repairMs = Date.now() - r0;
           }
-          const usedFinal = new Set([...final.matchAll(/\b([A-Z][A-Za-z]+)\(/g)].map((m) => m[1]));
+          final = tidyScreen(final, text);
+          // Only what the screen shows counts: a patch leaves the earlier screen's unused statements in the program.
+          const usedFinal = new Set(reachable(final).flatMap((st) => [...st.matchAll(/\b([A-Z][A-Za-z]+)\(/g)].map((m) => m[1])));
           const needsMetFinal = q.needs.every((n) => usedFinal.has(n));
+          const forbidden = (q.forbid ?? []).filter((n) => usedFinal.has(n));
+          const wantVars = Object.entries(q.vars ?? {}).map(([name, want]) => {
+            const expected = want === "default" ? String(winter) : want === "current" ? String(currentWinter()) : String(want);
+            const got = varValue(final, name);
+            return { name, expected, got, ok: got === expected };
+          });
           const inventedFinal = queriedBbls(final).filter((x) => !buildings.some((y) => y.bbl === x));
           delete row.error;
           Object.assign(row, {
             model, fallback, firstTokenMs: first, firstScreenChangeMs: firstChange, totalMs,
             validFirstTry: check.ok, valid: finalCheck.ok, repairMs,
             errors: check.errors.map((e) => e.code), unresolved: check.unresolved,
-            needsMet: needsMetFinal, typedNumbers: typed, inventedIds: inventedFinal, patchChars: cleanProgram(out).length,
-            success: finalCheck.ok && needsMetFinal && typed.length === 0 && inventedFinal.length === 0,
+            needsMet: needsMetFinal, forbidden, vars: wantVars, typedNumbers: typed, inventedIds: inventedFinal, patchChars: cleanProgram(out).length,
+            success: finalCheck.ok && needsMetFinal && forbidden.length === 0 && wantVars.every((v) => v.ok) && typed.length === 0 && inventedFinal.length === 0,
             patch: cleanProgram(out),
           });
           break;
@@ -133,7 +147,7 @@ async function generation() {
       }
 
       // Plain-chat baseline: same model chain, same facts, answers in text
-      try {
+      if (withChat) try {
         const factLine = facts ? `Facts we have: ${JSON.stringify(facts)}` : "No facts available.";
         const t0 = Date.now();
         let first: number | null = null;
@@ -158,6 +172,10 @@ async function generation() {
   }
 
   const ok = rows.filter((r) => r.totalMs !== undefined);
+  // A timer that runs across the test machine sleeping reads in minutes or hours. Those rows stay in
+  // the file, flagged, and are left out of the timing percentiles only.
+  for (const r of ok) if (r.totalMs > 600_000) r.clockJump = true;
+  const timed = ok.filter((r) => !r.clockJump);
   const chat = rows.filter((r) => r.chat?.totalMs !== undefined);
   const summary = {
     run: new Date().toISOString(),
@@ -172,9 +190,11 @@ async function generation() {
       answersWithModelTypedNumbers: ok.filter((r) => r.typedNumbers.length).length,
       answersWithInventedBuildingIds: ok.filter((r) => r.inventedIds.length).length,
       taskSuccess: ok.filter((r) => r.success).length,
-      firstTokenMs: { p50: pct(ok.map((r) => r.firstTokenMs), 50), p95: pct(ok.map((r) => r.firstTokenMs), 95) },
-      firstScreenChangeMs: { p50: pct(ok.map((r) => r.firstScreenChangeMs).filter((x) => x !== null), 50), p95: pct(ok.map((r) => r.firstScreenChangeMs).filter((x) => x !== null), 95) },
-      totalMs: { p50: pct(ok.map((r) => r.totalMs), 50), p95: pct(ok.map((r) => r.totalMs), 95) },
+      timedAnswers: timed.length,
+      excludedClockJumps: ok.length - timed.length,
+      firstTokenMs: { p50: pct(timed.map((r) => r.firstTokenMs), 50), p95: pct(timed.map((r) => r.firstTokenMs), 95) },
+      firstScreenChangeMs: { p50: pct(timed.map((r) => r.firstScreenChangeMs).filter((x) => x !== null), 50), p95: pct(timed.map((r) => r.firstScreenChangeMs).filter((x) => x !== null), 95), answersWithoutAVisibleChange: timed.filter((r) => r.firstScreenChangeMs === null).length },
+      totalMs: { p50: pct(timed.map((r) => r.totalMs), 50), p95: pct(timed.map((r) => r.totalMs), 95) },
       models: Object.fromEntries([...new Set(ok.map((r) => r.model))].map((m) => [m, ok.filter((r) => r.model === m).length])),
       patchChars: { p50: pct(ok.map((r) => r.patchChars), 50) },
     },
@@ -186,9 +206,9 @@ async function generation() {
       firstTokenMs: { p50: pct(chat.map((r) => r.chat.firstTokenMs), 50), p95: pct(chat.map((r) => r.chat.firstTokenMs), 95) },
       totalMs: { p50: pct(chat.map((r) => r.chat.totalMs), 50), p95: pct(chat.map((r) => r.chat.totalMs), 95) },
     },
-    misses: rows.filter((r) => !r.success).map((r) => ({ building: r.building, question: r.question, validFirstTry: r.validFirstTry, valid: r.valid, needsMet: r.needsMet, typedNumbers: r.typedNumbers, inventedIds: r.inventedIds, errors: r.errors, unresolved: r.unresolved, error: r.error })),
+    misses: rows.filter((r) => !r.success).map((r) => ({ building: r.building, question: r.question, validFirstTry: r.validFirstTry, valid: r.valid, forbidden: r.forbidden, vars: r.vars?.filter((v: { ok: boolean }) => !v.ok), needsMet: r.needsMet, typedNumbers: r.typedNumbers, inventedIds: r.inventedIds, errors: r.errors, unresolved: r.unresolved, error: r.error })),
   };
-  writeFileSync(join(OUT, slice ? "generation-slice.json" : "generation.json"), JSON.stringify({ summary, rows }, null, 2) + "\n");
+  writeFileSync(join(OUT, slice ? file.replace(".json", "-slice.json") : file), JSON.stringify({ summary, rows }, null, 2) + "\n");
   console.log(JSON.stringify(summary, null, 2));
 }
 
@@ -233,4 +253,4 @@ async function resolution() {
 }
 
 const which = process.argv[2] ?? "generation";
-await (which === "resolution" ? resolution() : generation());
+await (which === "resolution" ? resolution() : which === "freeform" ? generation("generation-freeform.json", false) : generation());

@@ -51,13 +51,22 @@ export function categorize(text: string): ProblemCategory {
 // Plain phrases for the most common inspection findings. Order matters: first match wins.
 const PLAIN_RULES: Array<[RegExp, string]> = [
   [/lead.based paint|lead paint/i, "Peeling lead paint"],
+  [/escutcheon/i, "Missing pipe cover plate"],
+  [/rent stabiliz/i, "Rent-stabilization notice not posted"],
+  [/vacated by the department|vacate order/i, "Part of the building is under a city vacate order"],
+  [/adjust door|door jamb/i, "Door that doesn't close or fit"],
+  [/intercom|buzzer|\bbell\b/i, "Broken intercom or buzzer"],
+  [/radiator cover|cover (?:for|on) (?:the )?(?:baseboard )?radiator|cover on baseboard radiator/i, "Missing or loose radiator cover"],
+  [/uncapped gas|supply of gas|gas line/i, "Gas supply problem"],
+  [/cold water/i, "Not enough cold water"],
+  [/post (?:and maintain )?a proper notice|post a sign/i, "Required notice not posted"],
   [/adequate supply of heat|heat to the apartment|heat in the apartment|no heat/i, "Not enough heat"],
   [/hot water/i, "No hot water, or not hot enough"],
   [/heating system|boiler/i, "Heating system or boiler problem"],
   [/mice|mouse|rodent|\brats?\b/i, "Mice or rats"],
   [/roach/i, "Cockroaches"],
   [/bed ?bug/i, "Bedbugs"],
-  [/vermin|insect|\bflies\b|infestation/i, "Insects or other vermin"],
+  [/vermin|insect|\bflies\b|beetle|infestation|\bpests?\b/i, "Insects or other vermin"],
   [/refuse|rubbish|garbage/i, "Garbage or rubbish building up"],
   [/mold|mould/i, "Mold"],
   [/leak/i, "Leak"],
@@ -72,6 +81,9 @@ const PLAIN_RULES: Array<[RegExp, string]> = [
   [/faucet|sink|basin|bathtub|plumbing|drain/i, "Plumbing problem"],
   [/electric|wiring|outlet|light fixture|lighting/i, "Electrical problem"],
   [/floor/i, "Damaged floor"],
+  [/cabinet/i, "Damaged kitchen cabinet"],
+  [/tiles?\b/i, "Broken tiles"],
+  [/refit .*door|defective (?:\w+ )?door/i, "Door that doesn't close or fit"],
   [/registration|register/i, "Building registration not filed"],
   [/stair|handrail|banister/i, "Damaged stairs or handrail"],
   [/ceiling/i, "Damaged ceiling"],
@@ -81,10 +93,17 @@ const PLAIN_RULES: Array<[RegExp, string]> = [
 export function plainDescription(raw: string): string {
   const text = (raw || "").replace(/\s+/g, " ").trim();
   for (const [re, phrase] of PLAIN_RULES) if (re.test(text)) return withPlace(phrase, text);
-  // Drop a leading code reference in any of the city's forms: "§ 27-2005 ADM CODE", "HMC ADM CODE: § 27-2017.4", "MDL § 78".
-  let s = text.replace(/^(?:(?:hmc|mdl|rcny|hpd|adm\.?|admin|code)[\s:.]*)*§\s*[\d\-.,\s]+(?:(?:adm\.?|admin|code|hmc|mdl|rcny|hpd)\b[\s:.]*)*/i, "");
+  // Drop a leading code reference in any of the city's forms: "§ 27-2005 ADM CODE", "HMC ADM CODE: § 27-2017.4",
+  // "MDL § 78", "566 (B) 27-2021.4 HMC:", "(B) HMC".
+  let s = text
+    .replace(/^\d{1,4}\s*(?=\([a-z]\))/i, "")
+    .replace(/^\([a-z]\)\s*/i, "")
+    .replace(/^[\d\-.]+\s*(?=(?:hmc|adm|mdl|rcny)\b)/i, "")
+    .replace(/^(?:hmc|mdl|rcny)\b[\s:.]*(?!§)(?=[a-z])/i, "");
+  s = s.replace(/^(?:(?:hmc|mdl|rcny|hpd|adm\.?|admin|code)[\s:.]*)*§\s*[\d\-.,\s]+(?:(?:adm\.?|admin|code|hmc|mdl|rcny|hpd)\b[\s:.]*)*/i, "");
+  s = s.replace(/^&.{0,100}?§\s*[\d.\-]+\s*:\s*/i, "").replace(/^&\s*\d+\s*m\/d law\s*/i, "");
   s = s.replace(/^(and )?(dept\.? )?rules and regulations\.?\s*/i, "").replace(/^[\s:;.,-]+/, "");
-  s = s.replace(/\s*located at.*$/i, "").replace(/\s*in the entire apartment.*$/i, "");
+  s = s.replace(/\s*located at.*$/i, "").replace(/\s*in the entire apartment.*$/i, "").split(/\.\s/)[0];
   s = s.toLowerCase();
   s = s.charAt(0).toUpperCase() + s.slice(1);
   if (s.length > 90) s = s.slice(0, 87).replace(/\s+\S*$/, "") + "…";

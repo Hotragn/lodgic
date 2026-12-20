@@ -1,7 +1,7 @@
 // Renderers for Lodgic's OpenUI components. Every number on screen comes from a Query result.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useIsQueryLoading, useRendererQuery, useStateField, useTriggerAction, type ComponentRenderer } from "@openuidev/react-lang";
-import { AlertTriangle, ArrowUpRight, Building2, Check, CircleAlert, Copy, Heart, Info, MessageCircle, Star } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Building2, Check, ChevronDown, CircleAlert, Copy, Heart, Info, MessageCircle, Star } from "lucide-react";
 import type { BuildingInfo, HeatRecord, NeighbourTalk, ProblemItem, ProblemsRecord, TrendRecord } from "../../shared/types";
 import type { LandlordQuestion } from "../../shared/questions";
 import { currentWinter, lastFullWinter, winterOptions, type ProblemCategory, type Severity } from "../../shared/records";
@@ -485,6 +485,7 @@ function ProblemGroup({ group, items, openCount, defaultOpen }: { group: (typeof
         <group.Icon size={16} aria-hidden className={`ico-${group.key}`} />
         <span className="h3">{group.label}</span>
         <span className={`pill pill-${group.key}`}>{openCount} open</span>
+        <ChevronDown size={16} aria-hidden className="group-chevron" data-open={shown || undefined} />
         <span className="caption">{group.meaning}</span>
       </button>
       {shown ? (

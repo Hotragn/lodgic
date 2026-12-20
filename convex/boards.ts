@@ -157,6 +157,17 @@ export const note = mutation({
   },
 });
 
+/** Best effort when a page closes, so "2 here now" doesn't count a tab that's gone. */
+export const leave = mutation({
+  args: { slug: v.string(), visitor: v.string() },
+  handler: async (ctx, a) => {
+    const b = await boardBySlug(ctx, a.slug);
+    if (!b) return;
+    const row = await ctx.db.query("presence").withIndex("by_board_visitor", (q) => q.eq("boardId", b._id).eq("visitor", a.visitor)).first();
+    if (row) await ctx.db.delete(row._id);
+  },
+});
+
 /** Heartbeat for "2 here now". */
 export const here = mutation({
   args: { slug: v.string(), visitor: v.string() },
@@ -175,6 +186,6 @@ export const presence = query({
     const b = await boardBySlug(ctx, slug);
     if (!b) return 0;
     const rows = await ctx.db.query("presence").withIndex("by_board", (q) => q.eq("boardId", b._id)).collect();
-    return rows.filter((r) => now - r.seen < 45_000).length;
+    return rows.filter((r) => now - r.seen < 30_000).length;
   },
 });

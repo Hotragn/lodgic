@@ -5,7 +5,7 @@ import { Services } from "./lib/context";
 import { LlmClient } from "./lib/llm";
 import { limiter } from "./limits";
 import { sentry } from "./lib/sentry";
-import { extractVerbatimAddress, looksLikeAddress } from "../shared/address";
+import { extractVerbatimAddress, looksLikeAddress, matchesHouseNumber, outsideNyc } from "../shared/address";
 
 const EXTRACT_SYSTEM = `You read New York City apartment listings. Return JSON only:
 {"address": string|null, "unit": string|null, "borough": string|null, "rent": number|null, "bedrooms": number|null}
@@ -93,14 +93,16 @@ export const fromText = action({
       }
     }
     if (!address) return { candidates: [], note: "We could not find a street address in that listing. Ask the broker for it, or type it here." };
+    if (outsideNyc(source)) return { candidates: [], address, note: "That address is outside New York City. Lodgic covers the five boroughs only." };
     const borough = typeof extracted.borough === "string" ? extracted.borough : "";
-    const candidates = await s.geo.search(borough && !address.toLowerCase().includes(borough.toLowerCase()) ? `${address}, ${borough}` : address, 5);
+    const found = await s.geo.search(borough && !address.toLowerCase().includes(borough.toLowerCase()) ? `${address}, ${borough}` : address, 5);
+    const candidates = found.filter((c) => matchesHouseNumber(address!, c.label));
     return {
       candidates,
       address,
       unit,
       listing: { rent: typeof extracted.rent === "number" ? extracted.rent : null, bedrooms: typeof extracted.bedrooms === "number" ? extracted.bedrooms : null },
-      note: candidates.length ? undefined : "That address did not match a New York City building. Lodgic covers the five boroughs.",
+      note: candidates.length ? undefined : found.length ? "We couldn't find that house number on that street in New York City. Check the number and try again." : "That address did not match a New York City building. Lodgic covers the five boroughs.",
     };
   },
 });

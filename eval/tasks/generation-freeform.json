@@ -1,0 +1,22 @@
+{
+  "note": "Free-form follow-ups written after the Dec 20 review, not the app's own chip questions. Each checks the components and the filter state the answer should have. vars: \"default\" means the record screen's starting value (winter = last full winter, category = all, openOnly = false); \"current\" means the winter in progress. Frozen; do not edit after the first run.",
+  "buildings": [
+    { "bbl": "3013890016", "address": "1226 Lincoln Place, Brooklyn" },
+    { "bbl": "1010580011", "address": "439 West 48th Street, Manhattan" },
+    { "bbl": "4008690053", "address": "21-52 Crescent Street, Queens" }
+  ],
+  "questions": [
+    { "id": "pests-or-mold", "text": "Is there a pest or mold problem here, and is it getting fixed?", "needs": ["ProblemList"], "forbid": [], "vars": { "category": "all" } },
+    { "id": "mold-only", "text": "Any mold?", "needs": ["ProblemList"], "forbid": [], "vars": { "category": "mold" } },
+    { "id": "lead-baby", "text": "I have a baby. Is there lead paint?", "needs": ["ProblemList"], "forbid": [], "vars": { "category": "lead" } },
+    { "id": "open-only", "text": "Show me only the problems that are still open", "needs": ["ProblemList"], "forbid": [], "vars": { "openOnly": true } },
+    { "id": "cold-this-winter", "text": "Will I be cold in this apartment this winter?", "needs": ["HeatCalendar"], "forbid": [], "vars": { "winter": "default" } },
+    { "id": "heat-so-far", "text": "Has the heat gone out so far this winter?", "needs": ["HeatCalendar"], "forbid": [], "vars": { "winter": "current" } },
+    { "id": "over-the-years", "text": "How has this building changed over the years?", "needs": ["TrendChart"], "forbid": [], "vars": {} },
+    { "id": "owner", "text": "Who owns this building?", "needs": ["BuildingCard"], "forbid": [], "vars": {} },
+    { "id": "online-off", "text": "What do tenants say about it online?", "needs": [], "forbid": ["NeighbourTalk"], "vars": {} },
+    { "id": "off-topic", "text": "What's the weather tomorrow?", "needs": ["Note"], "forbid": ["Compare"], "vars": {} },
+    { "id": "compare-named", "text": "How does it stack up against {other}?", "needs": ["Compare"], "forbid": [], "vars": {} },
+    { "id": "landlord-heat", "text": "What should I ask the landlord about heat?", "needs": ["LandlordChecklist"], "forbid": [], "vars": {} }
+  ]
+}

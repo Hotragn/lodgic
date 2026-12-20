@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import { ArrowLeft, ArrowUp, Check, Link2, MessageSquare, Square, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { inTen } from "../../shared/format";
+import { peerSentence } from "../../shared/records";
 import { rememberBoard, visitorId } from "../lib/visitor";
 import { LiveScreen } from "../components/LiveScreen";
 import { Footer, TopBar } from "../components/TopBar";
@@ -38,9 +38,10 @@ export function Board() {
   const board = useQuery(api.boards.get, { slug });
   const thread = useThread(slug);
   const saved = useQuery(api.boards.saved, { slug, visitor });
-  const [now, setNow] = useState(() => Math.floor(Date.now() / 15000) * 15000);
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 6000) * 6000);
   const here = useQuery(api.boards.presence, { slug, now });
   const heartbeat = useMutation(api.boards.here);
+  const leave = useMutation(api.boards.leave);
   const ask = useMutation(api.answers.ask);
   const stop = useMutation(api.answers.stop);
   const rename = useMutation(api.boards.rename);
@@ -61,12 +62,18 @@ export function Board() {
   useEffect(() => {
     const beat = () => {
       heartbeat({ slug, visitor }).catch(() => {});
-      setNow(Math.floor(Date.now() / 15000) * 15000);
+      setNow(Math.floor(Date.now() / 6000) * 6000);
     };
     beat();
-    const t = setInterval(beat, 20_000);
-    return () => clearInterval(t);
-  }, [heartbeat, slug, visitor]);
+    const t = setInterval(beat, 12_000);
+    const bye = () => leave({ slug, visitor }).catch(() => {});
+    window.addEventListener("pagehide", bye);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("pagehide", bye);
+      bye();
+    };
+  }, [heartbeat, leave, slug, visitor]);
 
   const latest = thread?.at(-1);
   const current = (selected && thread?.find((a) => a.id === selected)) || latest;
@@ -129,11 +136,18 @@ export function Board() {
           {(here ?? 1) > 1 ? `${here} here now` : "Just you here"}
         </span>
         <button className="btn btn-secondary" onClick={() => setView(view === "board" ? "screen" : "board")} aria-pressed={view === "board"} data-tour="board">
-          {view === "board" ? "Back to the screen" : `Board · ${saved?.length ?? 0}`}
+          {view === "board" ? (
+            <>
+              <span className="when-wide">Back to the screen</span>
+              <span className="when-narrow">Back</span>
+            </>
+          ) : (
+            `Board · ${saved?.length ?? 0}`
+          )}
         </button>
-        <button className="btn btn-quiet" onClick={copyLink}>
+        <button className="btn btn-quiet" onClick={copyLink} aria-label={copied ? "Link copied" : "Share board"}>
           {copied ? <Check size={18} aria-hidden /> : <Link2 size={18} aria-hidden />}
-          {copied ? "Link copied" : "Share board"}
+          <span className="when-wide">{copied ? "Link copied" : "Share board"}</span>
         </button>
       </TopBar>
 
@@ -196,7 +210,7 @@ export function Board() {
             {current ? (
               <div className={`screen-wrap${current.status === "streaming" ? " is-streaming" : ""}`}>
                 <LiveScreen
-                  key={isLatest ? "latest" : current.id}
+                  key={current.id}
                   program={current.program}
                   streaming={current.status === "streaming"}
                   live={isLatest && !streaming}
@@ -231,7 +245,7 @@ export function Board() {
               rows={1}
               value={question}
               maxLength={300}
-              placeholder={isCompare ? "Ask about these two buildings" : "Ask about this building, or compare it with another"}
+              placeholder={isCompare ? "Ask about these two buildings" : window.innerWidth < 560 ? "Ask about this building" : "Ask about this building, or compare it with another"}
               onChange={(e) => setQuestion(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
@@ -336,15 +350,21 @@ function BoardCard({ row, onOpen }: { row: SavedRow; slug: string; onOpen: (bbl:
       <h3>{row.address}</h3>
       <p className="caption">{sum?.neighborhood ?? "\u00a0"}</p>
       {sevLabel ? <span className={`pill pill-${sev}`}>{sevLabel}</span> : <span className="caption">Checking the records…</span>}
-      {months.length ? (
-        <div className="spark" role="img" aria-label={`Heat complaints by month this winter, October to May: ${months.join(", ")}`}>
-          {months.map((m, i) => (
-            <span key={i} style={{ height: m ? `${Math.max(3, (m / max) * 32)}px` : "2px" }} data-zero={m === 0 || undefined} />
-          ))}
-        </div>
+      {sum && typeof sum.heat === "number" ? (
+        <p className="body-sm">
+          This winter so far: {sum.heat === 0 ? "no heat complaints." : `${sum.heat.toLocaleString()} heat complaint${sum.heat === 1 ? "" : "s"}.`}
+          {sum.heat > 0 && sum.peer !== null && sum.peer !== undefined ? ` ${peerSentence(sum.peer, "heat complaints", "similar buildings nearby")}` : ""}
+        </p>
       ) : null}
-      {sum && sum.peer !== null && sum.peer !== undefined ? (
-        <p className="body-sm">Heat this winter: {sum.peer >= 50 ? `more than ${inTen(sum.peer)} in 10 similar buildings nearby` : "fewer than most similar buildings nearby"}</p>
+      {months.length && months.some((m) => m > 0) ? (
+        <figure className="spark-wrap">
+          <div className="spark" role="img" aria-label={`Heat complaints by month this winter, October to May: ${months.join(", ")}`}>
+            {months.map((m, i) => (
+              <span key={i} style={{ height: m ? `${Math.max(3, (m / max) * 32)}px` : "2px" }} data-zero={m === 0 || undefined} />
+            ))}
+          </div>
+          <figcaption className="caption">By month, Oct to May</figcaption>
+        </figure>
       ) : null}
       {flash ? <p className="caption">Updated just now</p> : null}
       {row.news ? <p className="news">{row.news}</p> : null}

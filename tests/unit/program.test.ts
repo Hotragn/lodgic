@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyPatch, checkProgram, cleanProgram, completeLines, modelNumbers, queriedBbls } from "../../shared/program";
+import { applyPatch, checkProgram, cleanProgram, completeLines, modelNumbers, queriedBbls, rootReady, tidyScreen } from "../../shared/program";
 import { recordProgram } from "../../shared/templates";
 import { systemPrompt, userMessage } from "../../shared/prompt";
 
@@ -72,5 +72,35 @@ describe("system prompt", () => {
     expect(m).toContain('bbl "1010580011"');
     expect(m).toContain("Current program");
     expect(m).toContain("2026");
+  });
+});
+
+describe("streaming holds a new root until its first part exists", () => {
+  const base = `root = Screen("The record", [card, verdict, next])\ncard = BuildingCard(b)\nverdict = Verdict(b, heat, probs)\nnext = FollowUps(["Any pests?"])`;
+  it("is ready when the first child is defined", () => {
+    expect(rootReady(base)).toBe(true);
+  });
+  it("waits while the new root points at parts that haven't arrived", () => {
+    const partial = applyPatch(base, `root = Screen("Side by side", [cmp, picker, next])`);
+    expect(rootReady(partial)).toBe(false);
+    expect(rootReady(applyPatch(partial, `cmp = Compare([colA, colB])`))).toBe(true);
+  });
+});
+
+describe("tidy a finished screen", () => {
+  const talk = `root = Screen("What people say", [card, talk, picker, next])\nb = Query("building", {bbl: "3012340056"}, {})\nt = Query("neighbour_talk", {bbl: "3012340056"}, {mentions: []})\ncard = BuildingCard(b)\ntalk = NeighbourTalk(t)\npicker = WinterPicker("winter", $winter)\nnext = FollowUps(["What do tenants say?", "Any pests?"])`;
+  it("drops a winter picker when nothing on screen uses $winter", () => {
+    expect(tidyScreen(talk, "x")).toContain(`root = Screen("What people say", [card, talk, next])`);
+  });
+  it("keeps the picker when a heat query is on screen", () => {
+    const heat = `root = Screen("Heat", [card, picker, cal])\nh = Query("heat", {bbl: "1", winter: $winter}, {days: []})\ncal = HeatCalendar(h)\npicker = WinterPicker("winter", $winter)`;
+    expect(tidyScreen(heat, "x")).toBe(heat);
+  });
+  it("ignores a heat query left over from the earlier screen", () => {
+    const merged = applyPatch(recordProgram("3012340056", 2025), `root = Screen("What people say", [card, talk, picker, next])\nt = Query("neighbour_talk", {bbl: "3012340056"}, {mentions: []})\ntalk = NeighbourTalk(t)`);
+    expect(tidyScreen(merged, "x")).toContain(`root = Screen("What people say", [card, talk, next])`);
+  });
+  it("drops a follow-up that repeats the question just asked", () => {
+    expect(tidyScreen(talk, "What do tenants say?")).toContain(`next = FollowUps(["Any pests?"])`);
   });
 });

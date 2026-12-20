@@ -1,0 +1,464 @@
+{
+  "summary": {
+    "run": "2026-12-20T14:13:34.899Z",
+    "taskSetSha256": "8eefa580daca16180ed7475d21ccfacdf8c1f19a24b65e1a604fc36acc1b2996",
+    "tasks": 40,
+    "top1Correct": 40,
+    "inTop3": 40,
+    "typedAddresses": {
+      "tasks": 30,
+      "top1Correct": 30
+    },
+    "listings": {
+      "tasks": 10,
+      "top1Correct": 10
+    },
+    "ms": {
+      "p50": 17,
+      "p95": 4454
+    },
+    "misses": []
+  },
+  "rows": [
+    {
+      "bbl": "1015320015",
+      "text": "231 East 86 Street, Manhattan 10028",
+      "kind": "address",
+      "borough": "Manhattan",
+      "ms": 78,
+      "top": "1015320015",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "1014690018",
+      "text": "437 E 74th St, Manhattan",
+      "kind": "address",
+      "borough": "Manhattan",
+      "ms": 21,
+      "top": "1014690018",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "1015330028",
+      "text": "1695 2nd Avenue, Manhattan",
+      "kind": "address",
+      "borough": "Manhattan",
+      "ms": 15,
+      "top": "1015330028",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "1015550008",
+      "text": "Sunny 1BR in Upper East Side! Bright unit at 311 E 92nd St, Manhattan. Heat and hot water included, laundry in the basement. No pets. Contact the broker to see it.",
+      "kind": "listing",
+      "borough": "Manhattan",
+      "ms": 2268,
+      "top": "1015550008",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "1015200054",
+      "text": "1390 Lexington Avenue, Manhattan",
+      "kind": "address",
+      "borough": "Manhattan",
+      "ms": 18,
+      "top": "1015200054",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "1015180014",
+      "text": "119 E 89th St, Manhattan",
+      "kind": "address",
+      "borough": "Manhattan",
+      "ms": 23,
+      "top": "1015180014",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "1014580045",
+      "text": "1166 1 Avenue, Manhattan 10065",
+      "kind": "address",
+      "borough": "Manhattan",
+      "ms": 14,
+      "top": "1014580045",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "1015220158",
+      "text": "2BR for rent - 1442 Lexington Ave. Renovated kitchen, close to the train, available now. Guarantors welcome. Upper East Side, Manhattan.",
+      "kind": "listing",
+      "borough": "Manhattan",
+      "ms": 520,
+      "top": "1015220158",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "2036070024",
+      "text": "728 Pugsley Avenue, Bronx",
+      "kind": "address",
+      "borough": "Bronx",
+      "ms": 18,
+      "top": "2036070024",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "2038730006",
+      "text": "1727 E 172nd St, Bronx 10472",
+      "kind": "address",
+      "borough": "Bronx",
+      "ms": 17,
+      "top": "2038730006",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "2038300058",
+      "text": "2365 Gleason Avenue, Bronx",
+      "kind": "address",
+      "borough": "Bronx",
+      "ms": 13,
+      "top": "2038300058",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "2036370001",
+      "text": "Sunny 3BR in Parkchester! Bright unit at 1770 Story Ave, Bronx. Heat and hot water included, laundry in the basement. No pets. Contact the broker to see it.",
+      "kind": "listing",
+      "borough": "Bronx",
+      "ms": 1026,
+      "top": "2036370001",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "2037000016",
+      "text": "2320 Bruckner Boulevard, Bronx 10473",
+      "kind": "address",
+      "borough": "Bronx",
+      "ms": 15,
+      "top": "2037000016",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "2037550062",
+      "text": "1137 Thieriot Ave, Bronx",
+      "kind": "address",
+      "borough": "Bronx",
+      "ms": 15,
+      "top": "2037550062",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "2037760036",
+      "text": "1262 Manor Avenue, Bronx",
+      "kind": "address",
+      "borough": "Bronx",
+      "ms": 15,
+      "top": "2037760036",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "2037730025",
+      "text": "3BR for rent - 1240 Elder Ave. Renovated kitchen, close to the train, available now. Guarantors welcome. Parkchester, Bronx.",
+      "kind": "listing",
+      "borough": "Bronx",
+      "ms": 555,
+      "top": "2037730025",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "3047960056",
+      "text": "363 Midwood Street, Brooklyn",
+      "kind": "address",
+      "borough": "Brooklyn",
+      "ms": 20,
+      "top": "3047960056",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "3048030010",
+      "text": "466 Midwood St, Brooklyn",
+      "kind": "address",
+      "borough": "Brooklyn",
+      "ms": 17,
+      "top": "3048030010",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "3048110102",
+      "text": "461 Hawthorne Street, Brooklyn 11203",
+      "kind": "address",
+      "borough": "Brooklyn",
+      "ms": 15,
+      "top": "3048110102",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "3012820005",
+      "text": "Sunny studio in Crown Heights! Bright unit at 257 Rogers Ave, Brooklyn. Heat and hot water included, laundry in the basement. No pets. Contact the broker to see it.",
+      "kind": "listing",
+      "borough": "Brooklyn",
+      "ms": 9381,
+      "top": "3012820005",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "3014000024",
+      "text": "1540 Union Street, Brooklyn",
+      "kind": "address",
+      "borough": "Brooklyn",
+      "ms": 25,
+      "top": "3014000024",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "3047987501",
+      "text": "551 Brooklyn Ave, Brooklyn 11225",
+      "kind": "address",
+      "borough": "Brooklyn",
+      "ms": 17,
+      "top": "3047987501",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "3013090030",
+      "text": "448 Montgomery Street, Brooklyn",
+      "kind": "address",
+      "borough": "Brooklyn",
+      "ms": 19,
+      "top": "3013090030",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "3050440075",
+      "text": "1BR for rent - 239 Hawthorne St. Renovated kitchen, close to the train, available now. Guarantors welcome. Crown Heights, Brooklyn.",
+      "kind": "listing",
+      "borough": "Brooklyn",
+      "ms": 2218,
+      "top": "3050440075",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "4092780073",
+      "text": "124-15 Jamaica Avenue, Queens 11418",
+      "kind": "address",
+      "borough": "Queens",
+      "ms": 16,
+      "top": "4092780073",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "4090920002",
+      "text": "88-04 102nd Rd, Queens",
+      "kind": "address",
+      "borough": "Queens",
+      "ms": 16,
+      "top": "4090920002",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "4090620001",
+      "text": "88-02 97 Avenue, Queens",
+      "kind": "address",
+      "borough": "Queens",
+      "ms": 14,
+      "top": "4090620001",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "4093280024",
+      "text": "Sunny 3BR in Woodhaven! Bright unit at 87-42 Lefferts Blvd, Queens. Heat and hot water included, laundry in the basement. No pets. Contact the broker to see it.",
+      "kind": "listing",
+      "borough": "Queens",
+      "ms": 723,
+      "top": "4093280024",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "4091990001",
+      "text": "109-08 85 Avenue, Queens",
+      "kind": "address",
+      "borough": "Queens",
+      "ms": 17,
+      "top": "4091990001",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "4092570061",
+      "text": "85-69 116th St, Queens",
+      "kind": "address",
+      "borough": "Queens",
+      "ms": 15,
+      "top": "4092570061",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "4094510014",
+      "text": "95-16 117 Street, Queens 11419",
+      "kind": "address",
+      "borough": "Queens",
+      "ms": 17,
+      "top": "4094510014",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "4089200007",
+      "text": "1BR for rent - 85-14 88th Ave. Renovated kitchen, close to the train, available now. Guarantors welcome. Woodhaven, Queens.",
+      "kind": "listing",
+      "borough": "Queens",
+      "ms": 3626,
+      "top": "4089200007",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "5001990059",
+      "text": "98 Taylor Street, Staten Island",
+      "kind": "address",
+      "borough": "Staten Island",
+      "ms": 17,
+      "top": "5001990059",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "5010430087",
+      "text": "30 Palmer Ave, Staten Island 10302",
+      "kind": "address",
+      "borough": "Staten Island",
+      "ms": 14,
+      "top": "5010430087",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "5001770012",
+      "text": "251 Broadway, Staten Island",
+      "kind": "address",
+      "borough": "Staten Island",
+      "ms": 562,
+      "top": "5001770012",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "5010200020",
+      "text": "Sunny studio in St. George! Bright unit at 160 Heberton Ave, Staten Island. Heat and hot water included, laundry in the basement. No pets. Contact the broker to see it.",
+      "kind": "listing",
+      "borough": "Staten Island",
+      "ms": 4454,
+      "top": "5010200020",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "5000440017",
+      "text": "146 Hendricks Avenue, Staten Island 10301",
+      "kind": "address",
+      "borough": "Staten Island",
+      "ms": 18,
+      "top": "5000440017",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "5000160004",
+      "text": "137 Montgomery Ave, Staten Island",
+      "kind": "address",
+      "borough": "Staten Island",
+      "ms": 17,
+      "top": "5000160004",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "5000050118",
+      "text": "1 Slosson Terrace, Staten Island",
+      "kind": "address",
+      "borough": "Staten Island",
+      "ms": 14,
+      "top": "5000050118",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    },
+    {
+      "bbl": "5006040042",
+      "text": "studio for rent - 30 Grand Ave. Renovated kitchen, close to the train, available now. Guarantors welcome. St. George, Staten Island.",
+      "kind": "listing",
+      "borough": "Staten Island",
+      "ms": 6832,
+      "top": "5006040042",
+      "correct": true,
+      "inTop3": true,
+      "found": true
+    }
+  ]
+}

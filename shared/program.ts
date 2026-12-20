@@ -66,3 +66,50 @@ export function modelNumbers(program: string, allowed: string[] = []): string[] 
 export function queriedBbls(program: string): string[] {
   return [...new Set([...program.matchAll(/bbl:\s*"(\d+)"/g)].map((m) => m[1]))];
 }
+
+/**
+ * While an answer streams, a new root can arrive before the parts it lists. Rendering it then
+ * shows an empty screen for a moment, so the stream waits until the root's first part exists.
+ */
+export function rootReady(program: string): boolean {
+  const root = /^root\s*=\s*\w+\((?:"(?:[^"\\]|\\.)*"\s*,\s*)?\[\s*([A-Za-z_]\w*)/m.exec(program);
+  if (!root) return true;
+  return new RegExp(`^${root[1]}\\s*=`, "m").test(program);
+}
+
+/** The statements the screen actually shows: root and everything it refers to. A merged program keeps old, unused ones. */
+export function reachable(program: string): string[] {
+  const byName = new Map<string, string>();
+  for (const m of program.matchAll(/^(\$?\w+)\s*=\s*(.*)$/gm)) byName.set(m[1], m[2]);
+  const seen = new Set<string>();
+  const todo = ["root"];
+  while (todo.length) {
+    const name = todo.pop()!;
+    if (seen.has(name) || !byName.has(name)) continue;
+    seen.add(name);
+    const body = byName.get(name)!.replace(/"(?:[^"\\]|\\.)*"/g, "");
+    for (const ref of body.match(/\$?[A-Za-z_]\w*/g) ?? []) if (byName.has(ref)) todo.push(ref);
+  }
+  return [...seen].map((n) => byName.get(n)!);
+}
+
+/**
+ * Small fixes to a finished screen that the model sometimes gets wrong: a winter picker on a screen
+ * that shows no heat (it would control nothing), and a follow-up chip that repeats the question just asked.
+ */
+export function tidyScreen(program: string, question: string): string {
+  let out = program;
+  if (!reachable(out).some((st) => /Query\("heat"[^)]*\$winter/.test(st))) {
+    const pickers = new Set([...out.matchAll(/^(\w+)\s*=\s*WinterPicker\(/gm)].map((m) => m[1]));
+    out = out.replace(/^(root\s*=\s*\w+\((?:"(?:[^"\\]|\\.)*"\s*,\s*)?\[)([^\]]*)(\].*)$/m, (_l, head: string, kids: string, tail: string) => {
+      const kept = kids.split(",").map((k) => k.trim()).filter((k) => k && !pickers.has(k));
+      return `${head}${kept.join(", ")}${tail}`;
+    });
+  }
+  const asked = question.trim().toLowerCase().replace(/[?.!\s]+$/, "");
+  out = out.replace(/^(\w+\s*=\s*FollowUps\(\[)(.*)(\]\))\s*$/m, (line, a: string, items: string, z: string) => {
+    const kept = [...items.matchAll(/"(?:[^"\\]|\\.)*"/g)].map((m) => m[0]).filter((q) => q.slice(1, -1).toLowerCase().replace(/[?.!\s]+$/, "") !== asked);
+    return kept.length ? `${a}${kept.join(", ")}${z}` : line;
+  });
+  return out;
+}

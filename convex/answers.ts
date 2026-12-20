@@ -9,7 +9,7 @@ import { Services } from "./lib/context";
 import { LlmClient, type ChatMessage } from "./lib/llm";
 import { sentry } from "./lib/sentry";
 import { systemPrompt, userMessage, type PromptBuilding } from "../shared/prompt";
-import { applyPatch, checkProgram, cleanProgram, completeLines, queriedBbls } from "../shared/program";
+import { applyPatch, checkProgram, cleanProgram, completeLines, queriedBbls, rootReady, tidyScreen } from "../shared/program";
 import { currentWinter, isBbl, lastFullWinter } from "../shared/records";
 import { looksLikeAddress } from "../shared/address";
 
@@ -134,7 +134,7 @@ export const compose = internalAction({
 
     const edit = base.trim().length > 0;
     const system = systemPrompt(edit ? "edit" : "fresh");
-    const user = userMessage({ question: answer.question, winter, thisWinter: currentWinter(), buildings, saved: saved.filter((x) => !buildings.some((b) => b.bbl === x.bbl)), program: edit ? base : undefined });
+    const user = userMessage({ question: answer.question, winter, thisWinter: currentWinter(), buildings, saved: saved.filter((x) => !buildings.some((b) => b.bbl === x.bbl)), program: edit ? base : undefined, talk: Boolean(process.env.MONID_API_KEY) });
     const messages: ChatMessage[] = [{ role: "user", content: user }];
     const llm = new LlmClient();
 
@@ -168,7 +168,7 @@ export const compose = internalAction({
           const lines = completeLines(text);
           if (lines) {
             const program = render(lines);
-            if (program !== lastProgram) {
+            if (program !== lastProgram && rootReady(program)) {
               lastProgram = program;
               await ctx.runMutation(internal.answers.patch, { answerId, program });
             }
@@ -195,6 +195,7 @@ export const compose = internalAction({
           check = recheck;
         }
       }
+      program = tidyScreen(program, answer.question);
       const known = new Set([...buildings.map((b) => b.bbl), ...saved.map((x) => x.bbl)]);
       const invented = queriedBbls(program).filter((b) => !known.has(b));
       const totalMs = Date.now() - started;

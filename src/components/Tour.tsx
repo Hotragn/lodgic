@@ -1,5 +1,5 @@
 // First-run coach marks on the record screen: three short steps, skippable, never blocking the page.
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const STEPS = [
   { target: "verdict", title: "The short version.", body: "This line sums up the city's records for the building. Every number in it comes from those records." },
@@ -12,6 +12,7 @@ const KEY = "lodgic.onboarded";
 export function Tour() {
   const [step, setStep] = useState<number | null>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const card = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
@@ -44,9 +45,12 @@ export function Tour() {
     el.classList.add("tour-ring");
     if (STEPS[step].target !== "ask") el.scrollIntoView({ block: "center", behavior: "smooth" });
     const place = () => {
+      // Above the target when it fits under the top bar, so the card doesn't cover what comes next; else below.
       const r = el.getBoundingClientRect();
-      const below = r.bottom + 12 + 180 < window.innerHeight;
-      setPos({ top: below ? r.bottom + 12 : Math.max(12, r.top - 192), left: Math.min(Math.max(12, r.left), window.innerWidth - 296) });
+      const h = card.current?.offsetHeight ?? 180;
+      const above = r.top - 12 - h > 72;
+      const top = above ? r.top - 12 - h : Math.min(r.bottom + 12, window.innerHeight - h - 12);
+      setPos({ top, left: Math.min(Math.max(12, r.left), window.innerWidth - 296) });
     };
     place();
     const t = setTimeout(place, 450);
@@ -79,7 +83,7 @@ export function Tour() {
   if (step === null) return null;
   const s = STEPS[step];
   return (
-    <div className="tour card" role="dialog" aria-label={`Tour, step ${step + 1} of ${STEPS.length}`} style={pos ? { top: pos.top, left: pos.left } : undefined}>
+    <div ref={card} className="tour card" role="dialog" aria-label={`Tour, step ${step + 1} of ${STEPS.length}`} style={pos ? { top: pos.top, left: pos.left } : undefined}>
       <p className="caption">
         {step + 1} of {STEPS.length}
       </p>

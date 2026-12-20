@@ -45,7 +45,7 @@ export class NeighbourTalkSource {
   constructor(private readonly monid: MonidClient) {}
 
   async lookup(address: string, borough: string): Promise<NeighbourTalk> {
-    if (!this.monid.available) return { available: false, reason: "Add a Monid key to see what neighbours say online.", mentions: [], reviews: [], receipts: [] };
+    if (!this.monid.available) return { available: false, reason: "Online reviews and posts aren't switched on in this demo. The city's records work as usual.", mentions: [], reviews: [], receipts: [] };
     const receipts: NeighbourTalk["receipts"] = [];
     const [reddit, google] = await Promise.allSettled([this.reddit(address, borough, receipts), this.google(address, borough, receipts)]);
     return {
