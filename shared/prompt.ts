@@ -58,7 +58,13 @@ $category = "pests"
 $openOnly = false
 toggle = OpenOnlyToggle("openOnly", $openOnly)
 list = ProblemList(probs, $category, $openOnly)
-next = FollowUps(["Show mold instead", "What should I ask the landlord?", "Compare with another building"])`;
+next = FollowUps(["Show mold instead", "What should I ask the landlord?", "Compare with another building"])
+
+// Edit example. Same current program. User: "what should I ask the landlord?" The checklist needs a new Query, so the patch defines it.
+root = Screen("Questions for the landlord", [card, verdict, ask, next])
+qs = Query("questions", {bbl: "3012340056"}, {items: []})
+ask = LandlordChecklist(qs)
+next = FollowUps(["Any pests or mold?", "Is it getting better or worse?"])`;
 
 const TALK = `root = Screen("What people say", [card, talk, note, next])
 b = Query("building", {bbl: "3012340056"}, {})
@@ -75,6 +81,7 @@ export const RULES = [
   "Start a building screen with BuildingCard, then Verdict. Show the heat calendar with a WinterPicker bound to $winter whenever heat is relevant.",
   "For a comparison, use one Compare with exactly two Columns that hold the same components in the same order, and one shared WinterPicker outside the Compare.",
   "Pick the components that answer the question. Heat or cold: HeatCalendar and TrendChart. Pests, mold, leaks, lead: ProblemFilter bound to $category with ProblemList. Getting better or worse: TrendChart. What to ask: LandlordChecklist. Reviews, noise, management, what tenants say: NeighbourTalk.",
+  "When you edit, every name you use must already be in the current program or be defined in your patch. TrendChart, LandlordChecklist and NeighbourTalk need their own Query (trend, questions, neighbour_talk) if the current program has none.",
   "End every screen with FollowUps: two to four short questions the renter might ask next about these buildings.",
   "If the question is not about NYC buildings or their records, answer with a Screen holding one Note that says you can only answer questions about NYC buildings and their city records, and FollowUps.",
   "Never judge the owner or the building with words like bad, avoid, red flag or slumlord. Notes describe what to look at, not verdicts. Keep Notes to one short sentence, and use them rarely.",

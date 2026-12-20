@@ -17,9 +17,22 @@ const FIRST_TOKEN_MS = 3500;
 const TOTAL_MS = 45_000;
 
 export class ModelError extends Error {
-  constructor(readonly provider: string, message: string, readonly status?: number) {
+  constructor(readonly provider: string, message: string, readonly status?: number, readonly retryAfterMs?: number) {
     super(message);
   }
+}
+
+// A model that answered 429 is skipped until its quota window passes (the daily Gemini quota says so in
+// the error body), unless every model is cooling down. Per isolate, which is enough to stop wasted calls.
+const cooling = new Map<string, number>();
+const RETRY_WAIT_MAX_MS = 6000;
+
+async function retryAfter(res: Response): Promise<number | undefined> {
+  const header = Number(res.headers.get("retry-after"));
+  if (header > 0) return header * 1000;
+  const body = await res.text().catch(() => "");
+  const m = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(body);
+  return m ? Number(m[1]) * 1000 : undefined;
 }
 
 async function* sse(res: Response): AsyncGenerator<any> {
@@ -86,7 +99,11 @@ export class LlmClient {
 
   private async *streamFrom(choice: ModelChoice, system: string, messages: ChatMessage[], signal: AbortSignal, json: boolean): AsyncGenerator<string> {
     const res = await this.request(choice, system, messages, signal, json);
-    if (!res.ok) throw new ModelError(choice.provider, `${choice.provider} returned HTTP ${res.status}`, res.status);
+    if (!res.ok) {
+      const wait = res.status === 429 ? await retryAfter(res) : undefined;
+      if (wait) cooling.set(choice.model, Date.now() + wait);
+      throw new ModelError(choice.provider, `${choice.provider} returned HTTP ${res.status}`, res.status, wait);
+    }
     for await (const ev of sse(res)) {
       let delta = "";
       if (choice.provider === "gemini") {
@@ -106,33 +123,47 @@ export class LlmClient {
     const total = new AbortController();
     const totalTimer = setTimeout(() => total.abort(), TOTAL_MS);
     try {
-      for (const [i, choice] of CHAIN.entries()) {
-        const isFallback = i > 0;
-        const isLast = i === CHAIN.length - 1;
-        const ctrl = new AbortController();
-        const onTotal = () => ctrl.abort();
-        total.signal.addEventListener("abort", onTotal);
-        let started = false;
-        const firstTimer = setTimeout(() => !started && ctrl.abort(), FIRST_TOKEN_MS);
-        try {
-          const it = this.streamFrom(choice, system, messages, ctrl.signal, false);
-          for await (const delta of it) {
-            if (!started) {
-              started = true;
-              clearTimeout(firstTimer);
-              onModel(choice, isFallback);
+      for (let round = 0; round < 2; round++) {
+        const ready = CHAIN.filter((c) => (cooling.get(c.model) ?? 0) <= Date.now());
+        const chain = ready.length ? ready : CHAIN;
+        let soonest = Infinity;
+        for (const [i, choice] of chain.entries()) {
+          const isFallback = choice !== CHAIN[0];
+          const isLast = i === chain.length - 1;
+          const ctrl = new AbortController();
+          const onTotal = () => ctrl.abort();
+          total.signal.addEventListener("abort", onTotal);
+          let started = false;
+          const firstTimer = setTimeout(() => !started && ctrl.abort(), FIRST_TOKEN_MS);
+          try {
+            const it = this.streamFrom(choice, system, messages, ctrl.signal, false);
+            for await (const delta of it) {
+              if (!started) {
+                started = true;
+                clearTimeout(firstTimer);
+                onModel(choice, isFallback);
+              }
+              yield delta;
             }
-            yield delta;
+            if (started) return;
+            throw new ModelError(choice.provider, `${choice.provider} returned no text`);
+          } catch (err) {
+            if (started) throw err; // a failure mid-stream is not retried: the client repairs what arrived
+            console.warn(`model ${choice.model} failed before first token: ${String((err as Error)?.message ?? err)}`);
+            await sentry.message(`model ${choice.provider} failed before first token`, "warning", { provider: choice.provider, model: choice.model }, { error: String((err as Error)?.message ?? err) });
+            if (err instanceof ModelError && err.status === 429) soonest = Math.min(soonest, err.retryAfterMs ?? 3000);
+            if (isLast) {
+              // Every model is rate-limited. If one frees up within a few seconds, wait once and go again.
+              if (round === 0 && soonest <= RETRY_WAIT_MAX_MS) {
+                await new Promise((r) => setTimeout(r, soonest + 250));
+                break;
+              }
+              throw err instanceof ModelError ? err : new ModelError(choice.provider, String(err));
+            }
+          } finally {
+            clearTimeout(firstTimer);
+            total.signal.removeEventListener("abort", onTotal);
           }
-          if (started) return;
-          throw new ModelError(choice.provider, `${choice.provider} returned no text`);
-        } catch (err) {
-          if (started) throw err; // a failure mid-stream is not retried: the client repairs what arrived
-          await sentry.message(`model ${choice.provider} failed before first token`, "warning", { provider: choice.provider, model: choice.model }, { error: String((err as Error)?.message ?? err) });
-          if (isLast) throw err instanceof ModelError ? err : new ModelError(choice.provider, String(err));
-        } finally {
-          clearTimeout(firstTimer);
-          total.signal.removeEventListener("abort", onTotal);
         }
       }
     } finally {
@@ -143,7 +174,8 @@ export class LlmClient {
   /** Small JSON task (address extraction). Same fallback order, no streaming to the client. */
   async json<T>(system: string, user: string): Promise<T> {
     let lastErr: unknown;
-    for (const choice of CHAIN) {
+    const ready = CHAIN.filter((c) => (cooling.get(c.model) ?? 0) <= Date.now());
+    for (const choice of ready.length ? ready : CHAIN) {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 9000);
       try {

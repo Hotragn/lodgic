@@ -10,7 +10,7 @@
 
 ## The problem
 
-New York tenants file hundreds of thousands of heat complaints every winter: 341,824 to 311 between October 2025 and May 2026, and 22,784 in the first 17 days of December 2026 alone (NYC Open Data, dataset `erm2-nwe9`, counted by us). The building you are about to rent has a public record of all of it, plus every problem a city inspector found and who owns it. But that record lives in four datasets with tax-lot ids and codes like "class C", and nobody reads it before signing.
+New York tenants file hundreds of thousands of heat complaints every winter: 341,824 to 311 between October 2025 and May 2026, and 24,627 in the first 17 days of December 2026 alone (NYC Open Data, dataset `erm2-nwe9`, counted by us on December 20, 2026; recent counts grow a little as late reports arrive). The building you are about to rent has a public record of all of it, plus every problem a city inspector found and who owns it. But that record lives in four datasets with tax-lot ids and codes like "class C", and nobody reads it before signing.
 
 A chat assistant does not fix this. Ask one "will I have heat in this building?" and you get a paragraph, sometimes with numbers it made up. A renter needs to see the winter at a glance, tap to a different winter, filter to pests, put two buildings side by side and send the result to a roommate.
 

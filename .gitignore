@@ -12,3 +12,4 @@ eval/.cache/
 *.log
 .DS_Store
 CLAUDE.md
+eval/results/*-slice.json

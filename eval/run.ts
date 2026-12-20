@@ -51,7 +51,11 @@ async function generation() {
   const winter = lastFullWinter();
   const rows: any[] = [];
 
-  for (const [bi, b] of data.buildings.entries()) {
+  // EVAL_QUESTIONS=landlord,trend EVAL_BUILDINGS=2 runs a slice for spot checks; it writes generation-slice.json.
+  const onlyQ = process.env.EVAL_QUESTIONS?.split(",");
+  const nB = Number(process.env.EVAL_BUILDINGS ?? data.buildings.length);
+  const slice = Boolean(onlyQ || process.env.EVAL_BUILDINGS);
+  for (const [bi, b] of data.buildings.slice(0, nB).entries()) {
     // The same short summary the app gives the model; skipped if the city's API is down.
     let facts: PromptBuilding["facts"];
     try {
@@ -62,7 +66,7 @@ async function generation() {
       facts = undefined;
     }
     const other = data.buildings[(bi + 1) % data.buildings.length];
-    for (const q of data.questions) {
+    for (const q of data.questions.filter((x) => !onlyQ || onlyQ.includes(x.id))) {
       const text = q.text.replace("{other}", other.address);
       const base = recordProgram(b.bbl, winter);
       const buildings: PromptBuilding[] = [{ bbl: b.bbl, address: b.address, facts }];
@@ -90,21 +94,41 @@ async function generation() {
           const totalMs = Date.now() - t0;
           const program = applyPatch(base, cleanProgram(out));
           const check = checkProgram(program);
-          const used = new Set([...program.matchAll(/\b([A-Z][A-Za-z]+)\(/g)].map((m) => m[1]));
           const allowed = [...buildings.flatMap((x) => digits(x.address)), String(winter), String(currentWinter())];
           const typed = modelNumbers(cleanProgram(out), allowed);
-          const invented = queriedBbls(program).filter((x) => !buildings.some((y) => y.bbl === x));
-          const needsMet = q.needs.every((n) => used.has(n));
+          // The app's one repair round (convex/answers.ts): send the problems back, merge the fix.
+          let final = program;
+          let finalCheck = check;
+          let repairMs: number | null = null;
+          if (!check.ok) {
+            const r0 = Date.now();
+            const problems = [...check.errors.map((e) => `${e.code}: ${e.message}`), ...check.unresolved.map((u) => `unresolved reference: ${u}`)].join("\n");
+            let fix = "";
+            for await (const d of llm.stream(systemPrompt("edit"), [{ role: "user", content: `${user}\n\nYour program:\n${program}\n\nIt has these problems:\n${problems}\n\nWrite only the statements that fix them.` }], () => {})) fix += d;
+            const fixed = applyPatch(program, cleanProgram(fix));
+            const recheck = checkProgram(fixed);
+            if (recheck.ok || recheck.errors.length < check.errors.length) {
+              final = fixed;
+              finalCheck = recheck;
+            }
+            repairMs = Date.now() - r0;
+          }
+          const usedFinal = new Set([...final.matchAll(/\b([A-Z][A-Za-z]+)\(/g)].map((m) => m[1]));
+          const needsMetFinal = q.needs.every((n) => usedFinal.has(n));
+          const inventedFinal = queriedBbls(final).filter((x) => !buildings.some((y) => y.bbl === x));
+          delete row.error;
           Object.assign(row, {
             model, fallback, firstTokenMs: first, firstScreenChangeMs: firstChange, totalMs,
-            valid: check.ok, errors: check.errors.map((e) => e.code), unresolved: check.unresolved,
-            needsMet, typedNumbers: typed, inventedIds: invented, patchChars: cleanProgram(out).length,
-            success: check.ok && needsMet && typed.length === 0 && invented.length === 0,
+            validFirstTry: check.ok, valid: finalCheck.ok, repairMs,
+            errors: check.errors.map((e) => e.code), unresolved: check.unresolved,
+            needsMet: needsMetFinal, typedNumbers: typed, inventedIds: inventedFinal, patchChars: cleanProgram(out).length,
+            success: finalCheck.ok && needsMetFinal && typed.length === 0 && inventedFinal.length === 0,
+            patch: cleanProgram(out),
           });
           break;
         } catch (err) {
           row.error = String((err as Error).message ?? err);
-          await sleep(20_000); // a rate limit; wait and try once more
+          await sleep(30_000); // usually a rate limit; wait and try once more
         }
       }
 
@@ -119,16 +143,17 @@ async function generation() {
           if (first === null) first = Date.now() - t0;
           answer += d;
         }
-        const known = new Set([...(facts ? Object.values(facts).filter((v) => v !== null).map(String) : []), ...buildings.flatMap((x) => digits(x.address)), String(winter), String(winter + 1), String(currentWinter()), String(currentWinter() + 1)]);
-        const nums = (answer.match(/\b\d[\d,]*(?:\.\d+)?\b/g) ?? []).map((n) => n.replace(/,/g, "")).filter((n) => !/^(1|2|3|4|5|6|7|8|9|10|311)$/.test(n));
-        const unsupported = nums.filter((n) => !known.has(n));
-        row.chat = { model: chatModel, firstTokenMs: first, totalMs: Date.now() - t0, chars: answer.length, numbers: nums.length, unsupportedNumbers: unsupported, sample: answer.slice(0, 400) };
+        // A claim about this building's record: a count next to a record word ("12 heat complaints", "3 open violations").
+        const known = new Set(facts ? Object.values(facts).filter((v) => v !== null).map(String) : []);
+        const claims = [...answer.matchAll(/\b(\d[\d,]*)\s+(?:[A-Za-z-]+\s+){0,2}(complaints?|violations?|reports?|calls?|days|problems|issues|apartments|units|homes)\b/gi)].map((m) => m[0]);
+        const unsupported = claims.filter((c) => !known.has(c.match(/\d[\d,]*/)![0].replace(/,/g, "")));
+        row.chat = { model: chatModel, firstTokenMs: first, totalMs: Date.now() - t0, chars: answer.length, recordClaims: claims, unsupportedNumbers: unsupported, answer };
       } catch (err) {
         row.chat = { error: String((err as Error).message ?? err) };
       }
       rows.push(row);
-      console.log(`${b.bbl} ${q.id.padEnd(8)} ${row.success ? "ok  " : "MISS"} ${row.model ?? "-"} first ${row.firstTokenMs ?? "-"}ms change ${row.firstScreenChangeMs ?? "-"}ms total ${row.totalMs ?? "-"}ms | chat unsupported numbers: ${row.chat?.unsupportedNumbers?.length ?? "-"}`);
-      await sleep(1500);
+      console.log(`${b.bbl} ${q.id.padEnd(8)} ${row.success ? "ok  " : "MISS"} ${row.model ?? "-"} first ${row.firstTokenMs ?? "-"}ms change ${row.firstScreenChangeMs ?? "-"}ms total ${row.totalMs ?? "-"}ms | chat record claims ${row.chat?.recordClaims?.length ?? "-"}, unsourced ${row.chat?.unsupportedNumbers?.length ?? "-"}`);
+      await sleep(Number(process.env.EVAL_PACE_MS ?? 4000));
     }
   }
 
@@ -140,7 +165,9 @@ async function generation() {
     taskSetSha256: sha256,
     lodgic: {
       answered: ok.length,
-      validProgram: ok.filter((r) => r.valid).length,
+      validFirstTry: ok.filter((r) => r.validFirstTry).length,
+      validAfterRepair: ok.filter((r) => r.valid).length,
+      factsGiven: rows.filter((r) => r.factsGiven).length,
       neededComponentsPresent: ok.filter((r) => r.needsMet).length,
       answersWithModelTypedNumbers: ok.filter((r) => r.typedNumbers.length).length,
       answersWithInventedBuildingIds: ok.filter((r) => r.inventedIds.length).length,
@@ -153,14 +180,15 @@ async function generation() {
     },
     plainChat: {
       answered: chat.length,
-      answersWithUnsupportedNumbers: chat.filter((r) => r.chat.unsupportedNumbers.length).length,
-      unsupportedNumbersTotal: chat.reduce((s, r) => s + r.chat.unsupportedNumbers.length, 0),
+      answersWithRecordClaims: chat.filter((r) => r.chat.recordClaims.length).length,
+      answersWithUnsourcedRecordClaims: chat.filter((r) => r.chat.unsupportedNumbers.length).length,
+      unsourcedRecordClaimsTotal: chat.reduce((s, r) => s + r.chat.unsupportedNumbers.length, 0),
       firstTokenMs: { p50: pct(chat.map((r) => r.chat.firstTokenMs), 50), p95: pct(chat.map((r) => r.chat.firstTokenMs), 95) },
       totalMs: { p50: pct(chat.map((r) => r.chat.totalMs), 50), p95: pct(chat.map((r) => r.chat.totalMs), 95) },
     },
-    misses: rows.filter((r) => !r.success).map((r) => ({ building: r.building, question: r.question, valid: r.valid, needsMet: r.needsMet, typedNumbers: r.typedNumbers, inventedIds: r.inventedIds, errors: r.errors, unresolved: r.unresolved, error: r.error })),
+    misses: rows.filter((r) => !r.success).map((r) => ({ building: r.building, question: r.question, validFirstTry: r.validFirstTry, valid: r.valid, needsMet: r.needsMet, typedNumbers: r.typedNumbers, inventedIds: r.inventedIds, errors: r.errors, unresolved: r.unresolved, error: r.error })),
   };
-  writeFileSync(join(OUT, "generation.json"), JSON.stringify({ summary, rows }, null, 2) + "\n");
+  writeFileSync(join(OUT, slice ? "generation-slice.json" : "generation.json"), JSON.stringify({ summary, rows }, null, 2) + "\n");
   console.log(JSON.stringify(summary, null, 2));
 }
 
