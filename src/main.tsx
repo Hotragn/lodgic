@@ -11,6 +11,7 @@ import "./app.css";
 import { Landing } from "./pages/Landing";
 import { Board } from "./pages/Board";
 import { NotFound } from "./pages/NotFound";
+import { boardPathFromSearch } from "./lib/links";
 
 const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
 if (dsn) {
@@ -23,6 +24,10 @@ if (dsn) {
     environment: import.meta.env.MODE,
   });
 }
+
+// A shared link (/?b=<slug>) opens the board it names.
+const shared = boardPathFromSearch(window.location.search, import.meta.env.BASE_URL);
+if (shared) window.history.replaceState(null, "", shared);
 
 const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string);
 

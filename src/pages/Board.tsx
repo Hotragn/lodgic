@@ -10,6 +10,7 @@ import { LiveScreen } from "../components/LiveScreen";
 import { Footer, TopBar } from "../components/TopBar";
 import { Tour } from "../components/Tour";
 import { NotFound } from "./NotFound";
+import { shareUrl } from "../lib/links";
 
 type Answer = NonNullable<ReturnType<typeof useThread>>[number];
 const useThread = (slug: string) => useQuery(api.boards.thread, { slug });
@@ -109,7 +110,7 @@ export function Board() {
   }, []);
 
   const copyLink = async () => {
-    await navigator.clipboard?.writeText(window.location.href);
+    await navigator.clipboard?.writeText(slug ? shareUrl(window.location.origin, import.meta.env.BASE_URL, slug) : window.location.href);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
