@@ -12,7 +12,7 @@
 
 New York tenants file hundreds of thousands of heat complaints every winter: 341,824 to 311 between October 2025 and May 2026, and 24,627 in the first 17 days of December 2026 alone (NYC Open Data, dataset `erm2-nwe9`, counted by us on December 20, 2026; the queries and their saved responses are in [`eval/data/heat-complaint-counts.json`](eval/data/heat-complaint-counts.json); recent counts grow a little as late reports arrive). The building you are about to rent has a public record of all of it, plus every problem a city inspector found and who owns it. But that record lives in four datasets with tax-lot ids and codes like "class C", and nobody reads it before signing.
 
-A chat assistant answers in paragraphs, and a paragraph can't show which days the heat was out or which problems are still open. In our evaluation, a plain-chat baseline given the same building summary mostly repeated those few figures and had nothing more to add (see [Evaluation](#evaluation)). A renter needs to see the winter at a glance, tap to a different winter, filter to pests, put two buildings side by side and send the result to a roommate.
+A chat answer is a paragraph about a building. It can't show which nights the heat was out, or let you tap back to last winter. A renter needs to see the winter at a glance, tap to a different winter, filter to pests, put two buildings side by side and send the result to a roommate.
 
 ## What it does
 
@@ -53,20 +53,21 @@ next = FollowUps(["Show mold instead", "What should I ask the landlord?"])
 ```
  browser (React, Vite)                      Convex                                   outside
  ─────────────────────                      ──────                                   ───────
- paste box ──────────── resolve.fromText ──▶ action: read link, extract address ───▶ GeoSearch, Gemini (JSON)
+ paste box ──────────── resolve.fromText ──▶ action: read link, extract address ───▶ GeoSearch, Nebius Qwen3 (JSON)
  board page ◀── useQuery(boards.thread) ─── answers table (one row per screen)
  ask box ────────────── answers.ask ───────▶ mutation: rate limit, insert row,
                                              schedule compose
-                                             action compose: prompt + model chain ──▶ Gemini, Groq (stream)
+                                             action compose: prompt + model chain ──▶ Nebius, Gemini, Groq (stream)
                                                every 300 ms: merge complete lines,
                                                patch the row ──▶ every open phone re-renders
  Renderer(Query) ────── records.heat etc. ─▶ actions with cache table ─────────────▶ NYC Open Data (311, violations,
-                                                                                      PLUTO, registrations)
+                                                                                      PLUTO, registrations),
+                                                                                      Monid (Google Maps, Reddit)
  board cards ◀───────── boards.saved ─────── crons: nightly re-check, heat-data check ▶ Sentry cron monitor
 ```
 
 - **Streaming through Convex.** The model's output is written into the board's `answers` row as it arrives (complete lines only, every 300 ms). Every browser on the board renders that row through a live `useQuery`, so a roommate on another phone sees the screen build at the same moment.
-- **Model chain.** gemini-3.5-flash-lite first, then gemini-3.1-flash-lite, then openai/gpt-oss-120b and openai/gpt-oss-20b on Groq. The next model takes over on an error or if no token arrives within 3.5 s. A model that hits its quota is skipped until the quota window it reports has passed, and if every model is rate-limited for only a few seconds, Lodgic waits once and tries again. On Dec 19 the free-tier daily quota for 3.5-flash-lite ran out; on Dec 20, after a day of evaluation runs, both Gemini models and Groq's free allowance of 100 requests a day for gpt-oss-120b ran out. Free tiers are fine for trying Lodgic, but a public demo needs a paid key.
+- **Model chain.** DeepSeek-V4.1-Flash (the `-fast` endpoint) on [Nebius Token Factory](https://tokenfactory.nebius.com) first, on paid credits, so a busy day doesn't run into a free-tier cap. Then gemini-3.5-flash-lite, gemini-3.1-flash-lite, and openai/gpt-oss-120b and gpt-oss-20b on Groq. The next model takes over on an error or if no token arrives within 3.5 s. A model that hits its quota is skipped until the quota window it reports has passed, and if every model is rate-limited for only a few seconds, Lodgic waits once and tries again. We added Nebius after the free tiers ran out twice: on Dec 19 Gemini 3.5-flash-lite's daily quota, and on Dec 20 both Gemini models and Groq's 100 requests a day for gpt-oss-120b. Pulling the address out of a listing is a different job: it goes to Qwen3-30B-A3B-Instruct on Nebius, because DeepSeek reasons before it answers on short prompts and rewords addresses, and Lodgic only accepts an address copied word for word from the listing.
 - **Answer cache.** The same question on the same screen reuses the earlier program; the numbers are still fetched fresh.
 - **City data.** Results are cached in a Convex table. When NYC Open Data is down (it returned HTTP 503 for hours on Dec 19), Lodgic retries once and then serves the last good copy.
 - **Abuse limits.** `@convex-dev/rate-limiter` caps answers per visitor and overall, since the demo has no sign-in.
@@ -77,9 +78,11 @@ Convex features used: schema and indexes, queries, mutations, actions, scheduled
 
 Sentry is wired in but optional: nothing is sent until `SENTRY_DSN` (backend) and `VITE_SENTRY_DSN` (browser) are set. Once they are, the browser uses `@sentry/react` (errors, tracing, replay on error) and reports OpenUI render errors. The Convex backend sends Sentry envelopes directly ([`convex/lib/sentry.ts`](convex/lib/sentry.ts)): an exception for every failed data source, a transaction per answer with model, first-token time, fallback and repair flags, a warning whenever a program needs repair, a cron monitor check-in for the nightly re-check, and an error if the city's heat complaints drop to zero citywide during heat season. That last one exists because NYC renamed the complaint type from "HEAT/HOT WATER" to "Heat/Hot Water" on Dec 1, 2026; a case-sensitive query would have silently shown every building as warm.
 
-### Monid and Firecrawl (optional)
+### Monid: what people say online
 
-With `MONID_API_KEY` set, a `NeighbourTalk` component shows Reddit threads and Google Maps reviews about the building through Monid, each with its cost receipt, clearly separated from city records. With `FIRECRAWL_API_KEY` set, pasted listing links from sites that block plain requests are read through Firecrawl. Without the keys, both are off and everything else works.
+Ask "what do tenants say online?" and the model adds a `NeighbourTalk` component with its own `Query("neighbour_talk")`. The Convex action calls three [Monid](https://monid.ai) endpoints: a Google Maps search for the building's own listing (`litescrape /google/maps`, kept only if it has the same house number and street), its newest reviews (`litescrape /google/reviews`, only when it has any), and Reddit (`scrapecreators /reddit/search` on the short form people type, such as "47-05 Center Blvd", keeping only posts that name the building). The card shows the rating, the newest reviews and the threads, apart from the city's records and labelled as opinions, with a receipt line listing each Monid endpoint and its price: $0.0022 for one building. Results are cached for a day. Most walk-up buildings have no Google listing of their own and no threads; then the card says it found nothing instead of showing a neighbour's reviews. The Long Island City sample (47-05 Center Boulevard: 3.3 out of 5 from 80 reviews, five Reddit threads) shows what it looks like when there is something.
+
+With `FIRECRAWL_API_KEY` set, pasted listing links from sites that block plain requests are read through Firecrawl. Without the Monid or Firecrawl keys, those layers are off, the app says so in plain words, and everything else works.
 
 ## Evaluation
 
@@ -127,22 +130,34 @@ Comparisons offered the "Save both to the board" button (a generated `Mutation`)
 
 The two misses: one question got no answer because Groq's rate limit was hit, and for "Is there a pest or mold problem here?" on one building the model set the filter to pests instead of all. One answer to "Will I be cold this winter?" returned the record screen unchanged; it passes, since that screen already shows last winter's heat, but it isn't a new screen. We couldn't re-run the original 40 tasks on the fixed code the same day: both Gemini models and Groq's gpt-oss-120b had used up their free daily requests. A 5-task check of gpt-oss-20b, now the last model in the chain, passed 5 of 5 ([`probe-gpt-oss-20b.json`](eval/results/probe-gpt-oss-20b.json)).
 
-**Plain-chat baseline.** The same model chain answered the same 40 questions as plain text, given the same short summary Lodgic gives the model (homes, year built, last winter's heat complaints and how that ranks against similar buildings). Its answers were quick (first token p50 498 ms, whole answer p50 1,008 ms) and mostly accurate about what they were given: 34 of 40 repeated a figure from the summary, and the one figure we flagged ("over 4 complaints per apartment") was its own correct arithmetic. But that summary is all it can know. It can't show which days the heat was out, which problems are still open or how the building changed over the years; it can't be filtered, and nobody can tap through it.
+**On Nebius, December 21.** After moving the chain's first model to DeepSeek-V4.1-Flash on Nebius Token Factory, we ran both follow-up sets again on the current code with that model alone (`LLM_CHAIN=nebius:deepseek-ai/DeepSeek-V4.1-Flash-1017-fast`), and the address set against the live Convex deployment.
 
-**Cost.** Each answer sends a prompt of about 19,700 characters (the generated system prompt plus the current screen; 19,708 to 19,782 across the 40 follow-up tasks, measured in [`eval/data/prompt-size.md`](eval/data/prompt-size.md)) and gets back a patch of about 300. The eval ran on free tiers and cost nothing. Winter pickers and filters cost nothing either, since they never call the model.
+| Current code, Nebius only | Follow-ups (40) | Free-form (36) |
+|---|---|---|
+| Task success | 40 / 40 | 36 / 36 |
+| Valid program on the first try | 40 / 40 | 36 / 36 |
+| Numbers typed by the model, invented building ids | 0, 0 | 0, 0 |
+| First visible change to the screen | p50 936 ms, p95 1,716 ms | p50 904 ms, p95 2,162 ms |
+| Whole answer | p50 982 ms, p95 1,944 ms | p50 933 ms, p95 2,279 ms |
+
+Finding the building, run against the live deployment: 40 / 40 right first time (typed addresses 30 / 30, listing texts 10 / 10), p50 248 ms, p95 1,003 ms, measured from our machine over the internet. Files: [`generation-nebius.json`](eval/results/generation-nebius.json), [`generation-freeform-nebius.json`](eval/results/generation-freeform-nebius.json), [`resolution-cloud-nebius.json`](eval/results/resolution-cloud-nebius.json).
+
+**Plain-chat baseline.** The same model chain answered the same 40 questions as plain text, given the same short summary Lodgic gives the model (homes, year built, last winter's heat complaints and how that ranks against similar buildings). Its answers were quick (first token p50 498 ms, whole answer p50 1,008 ms) and mostly accurate about what they were given: 34 of 40 repeated a figure from the summary, and the one figure we flagged ("over 4 complaints per apartment") was its own correct arithmetic. Two answers read the comparison backwards: for buildings with 226 and 304 heat complaints it said "heat is very reliable in this building" and "ranks in the top 2 percent of buildings for heating reliability". Our summary gave the percentile without saying which way is worse, so part of that is on us. But that summary is all it can know. It can't show which days the heat was out, which problems are still open or how the building changed over the years; it can't be filtered, and nobody can tap through it.
+
+**Cost.** Each answer sends a prompt of about 19,700 characters (the generated system prompt plus the current screen; 19,708 to 19,782 across the 40 follow-up tasks, measured in [`eval/data/prompt-size.md`](eval/data/prompt-size.md)) and gets back a patch of about 300. The December 20 runs used free tiers; the live demo and the December 21 runs use Nebius credits. Winter pickers and filters cost nothing either, since they never call the model.
 
 **What isn't measured yet:** answers from real users, listing pages fetched through Firecrawl, and how roommates use a shared board.
 
 ## Run it locally
 
-Needs Node 20+, a Gemini API key and a Groq API key.
+Needs Node 20+ and at least one model key: Nebius (recommended), Gemini or Groq.
 
 ```bash
 git clone https://github.com/Hotragn/lodgic.git && cd lodgic
 npm install
 npx convex dev --once            # creates a local or cloud Convex deployment and writes .env.local
-npx convex env set GEMINI_API_KEY <key>
-npx convex env set GROQ_API_KEY <key>
+npx convex env set NEBIUS_API_KEY <key>     # and/or GEMINI_API_KEY, GROQ_API_KEY
+npx convex env set MONID_API_KEY <key>      # optional: what people say online
 npm run dev                      # Convex + Vite on http://localhost:5173
 ```
 
