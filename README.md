@@ -6,7 +6,8 @@
 
 <p align="center"><b>Live demo:</b> <a href="https://hotragn.github.io/lodgic/">https://hotragn.github.io/lodgic/</a> · <b>Code:</b> <a href="https://github.com/Hotragn/lodgic">https://github.com/Hotragn/lodgic</a> · <b>Video:</b> coming · Built for <a href="https://www.burnthechat.com">Burn The Chat</a> (OpenUI) and Convex Build Break</p>
 
-<p align="center"><img src="docs/screens/record.png" alt="Lodgic record screen for a Brooklyn building: a verdict line, a winter heat calendar and a comparison with similar buildings" width="860"></p>
+<p align="center"><img src="docs/screens/chat-vs-lodgic.gif" alt="Split screen. Left, a plain chat answer about heat at 1226 Lincoln Place streams in as a paragraph. Right, Lodgic's live record for the same building: a verdict line, a winter heat calendar with 357 complaints and a comparison with similar buildings" width="860"></p>
+<p align="center"><sub>Same building, same question. Left: the plain-chat answer from our evaluation (gemini-3.5-flash-lite, given the building's summary). Right: the live app, recorded on December 21, 2026.</sub></p>
 
 ## The problem
 
