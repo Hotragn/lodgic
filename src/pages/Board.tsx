@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "convex/react";
-import { ArrowLeft, ArrowUp, Check, Link2, MessageSquare, Square, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowUp, Check, Code2, Link2, MessageSquare, Square, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { peerSentence } from "../../shared/records";
@@ -21,6 +21,12 @@ function friendly(err: unknown): string {
   if (/still arriving/.test(m)) return "Another answer is still arriving on this board. One moment.";
   if (/doesn't exist/.test(m)) return "This board doesn't exist or was removed.";
   return "We couldn't send that. Check your connection and try again.";
+}
+
+/** The statements this answer added or changed: what the model wrote, in OpenUI Lang. */
+function writtenLines(program: string, base: string): string[] {
+  const before = new Set(base.split("\n").map((l) => l.trim()).filter(Boolean));
+  return program.split("\n").map((l) => l.trimEnd()).filter((l) => l.trim() && !before.has(l.trim()));
 }
 
 function timing(a: Answer): string | null {
@@ -79,6 +85,13 @@ export function Board() {
   const latest = thread?.at(-1);
   const current = (selected && thread?.find((a) => a.id === selected)) || latest;
   const isLatest = current?.id === latest?.id;
+  const [showCode, setShowCode] = useState(false);
+  const written = useMemo(() => {
+    if (!thread || !current || current.kind === "template") return [];
+    const i = thread.findIndex((a) => a.id === current.id);
+    const base = thread.slice(0, i).reverse().find((a) => a.status !== "failed")?.program ?? "";
+    return writtenLines(current.program, base);
+  }, [thread, current]);
   const streaming = latest?.status === "streaming";
   const savedBbls = useMemo(() => new Set((saved ?? []).map((s) => s.bbl)), [saved]);
 
@@ -198,6 +211,20 @@ export function Board() {
                     </button>
                   ) : null}
                 </p>
+                {written.length && current.status !== "failed" ? (
+                  <div className="lang">
+                    <button className="link-btn lang-toggle" aria-expanded={showCode} onClick={() => setShowCode((v) => !v)}>
+                      <Code2 size={14} aria-hidden /> {showCode ? "Hide" : "See"} the OpenUI Lang the model wrote ({written.length} {written.length === 1 ? "line" : "lines"})
+                    </button>
+                    {showCode ? (
+                      <pre className="lang-code mono" aria-live="off">
+                        {written.join("\n")}
+                        {current.status === "streaming" ? <span className="lang-caret" aria-hidden /> : null}
+                      </pre>
+                    ) : null}
+                    {showCode ? <p className="caption">Every number on the screen comes from a Query() to the city's data. The model only picks components and wires them.</p> : null}
+                  </div>
+                ) : null}
                 {current.status === "failed" ? (
                   <p className="error-box" role="alert">
                     {current.error ?? "That answer didn't come out right."}{" "}

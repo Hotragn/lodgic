@@ -325,3 +325,38 @@ body:has(> #root > .workspace) { overflow: hidden; }
 .group-chevron { color: var(--muted); transition: transform 160ms ease; }
 .group-chevron[data-open] { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .group-chevron { transition: none; } }
+
+/* What the model wrote: the OpenUI Lang behind a generated screen. */
+.lang { display: grid; gap: var(--s-1); }
+.lang-toggle { display: inline-flex; align-items: center; gap: 6px; justify-self: start; font-size: 0.875rem; }
+.lang-code {
+  margin: 0; padding: 12px 14px; max-height: 220px; overflow: auto;
+  background: #1C1A16; color: #E8E3D8; border-radius: 10px;
+  font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.55; white-space: pre-wrap; word-break: break-word;
+}
+.lang-caret { display: inline-block; width: 0.55em; height: 1.05em; margin-left: 2px; vertical-align: text-bottom; background: #5DBE8C; animation: lang-blink 1s steps(1) infinite; }
+@keyframes lang-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lang-caret { animation: none; } }
+
+/* Sample listings wrap on wide screens so all four are visible; phones keep the swipe row. */
+@media (min-width: 720px) {
+  .samples .chip-row.scroll-x { flex-wrap: wrap; overflow: visible; padding-right: 0; mask-image: none; -webkit-mask-image: none; }
+}
+
+/* Monid: what people say online */
+.talk-rating { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: var(--s-3) 0 var(--s-2); }
+.talk-score { font-family: var(--font-serif); font-size: 2.25rem; line-height: 1; color: var(--ink); }
+.talk-stars { display: inline-flex; gap: 2px; color: var(--line-strong); }
+.talk-stars .on { color: #B7791F; fill: #B7791F; }
+.talk-cols { display: grid; gap: var(--s-4); margin-top: var(--s-3); }
+@media (min-width: 900px) { .talk-cols.two { grid-template-columns: 1.5fr 1fr; } }
+.talk-head { margin: 0 0 var(--s-2); }
+.talk-reviews { display: grid; gap: var(--s-2); list-style: none; padding: 0; margin: 0; }
+@media (min-width: 1100px) { .talk-reviews { grid-template-columns: 1fr 1fr; } }
+.talk-review { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.talk-review p { margin: 4px 0 0; }
+.talk-threads { display: grid; gap: var(--s-2); list-style: none; padding: 0; margin: 0; }
+.talk-threads li { padding-bottom: var(--s-2); border-bottom: 1px solid var(--line); }
+.talk-threads p { margin: 2px 0 0; }
+.talk-meta { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8125rem; color: var(--muted); }
+.talk-meta b { color: var(--ink); font-weight: 600; }

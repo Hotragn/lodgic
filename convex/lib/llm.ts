@@ -31,6 +31,18 @@ function chainFromEnv(): ModelChoice[] {
 }
 export const CHAIN: ModelChoice[] = chainFromEnv();
 
+/**
+ * Small JSON tasks (pulling the address out of a listing) want a model that answers at once and copies text
+ * exactly. DeepSeek-V4.1-Flash reasons first on short prompts and rewrites addresses, so these go to a
+ * non-reasoning instruct model on Nebius, then the free tiers.
+ */
+export const JSON_CHAIN: ModelChoice[] = process.env.LLM_CHAIN
+  ? CHAIN
+  : [
+      ...(process.env.NEBIUS_API_KEY ? [{ provider: "nebius" as const, model: process.env.NEBIUS_JSON_MODEL ?? "Qwen/Qwen3-30B-A3B-Instruct-2507" }] : []),
+      ...CHAIN.filter((c) => c.provider !== "nebius"),
+    ];
+
 const FIRST_TOKEN_MS = 3500;
 const TOTAL_MS = 45_000;
 
@@ -197,8 +209,8 @@ export class LlmClient {
   /** Small JSON task (address extraction). Same fallback order, no streaming to the client. */
   async json<T>(system: string, user: string): Promise<T> {
     let lastErr: unknown;
-    const ready = CHAIN.filter((c) => (cooling.get(c.model) ?? 0) <= Date.now());
-    for (const choice of ready.length ? ready : CHAIN) {
+    const ready = JSON_CHAIN.filter((c) => (cooling.get(c.model) ?? 0) <= Date.now());
+    for (const choice of ready.length ? ready : JSON_CHAIN) {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 9000);
       try {

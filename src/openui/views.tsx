@@ -639,6 +639,8 @@ export const LandlordChecklistView: R = ({ props }) => {
 export const NeighbourTalkView: R = ({ props }) => {
   const t = props.talk as NeighbourTalk | undefined;
   if (!t || typeof t.available !== "boolean") return <Skeleton h={100} label="Reddit · Google Maps via Monid" />;
+  const reviews = t.reviews.slice(0, 4);
+  const mentions = t.mentions.slice(0, 5);
   return (
     <section className="card talk-card">
       <h3>What people say online</h3>
@@ -650,44 +652,67 @@ export const NeighbourTalkView: R = ({ props }) => {
       ) : (
         <>
           {t.place?.rating ? (
-            <p className="body-sm">
-              <Star size={14} aria-hidden /> Google Maps: {t.place.rating} out of 5{t.place.count ? ` from ${plural(t.place.count, "review")}` : ""}
+            <p className="talk-rating">
+              <span className="talk-score">{t.place.rating.toFixed(1)}</span>
+              <span className="talk-stars" aria-hidden>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <Star key={n} size={16} className={n <= Math.round(t.place!.rating!) ? "on" : ""} />
+                ))}
+              </span>
+              <span className="body-sm">
+                out of 5 on Google Maps{t.place.count ? `, from ${plural(t.place.count, "review")}` : ""}
+              </span>
             </p>
           ) : null}
-          {t.reviews.length + t.mentions.length === 0 ? <p className="body-sm">We didn't find anything about this building online.</p> : null}
-          <ul role="list" className="talk-list">
-            {t.reviews.slice(0, 4).map((r, i) => (
-              <li key={`r${i}`}>
-                <span className="caption">
-                  Google review{r.rating ? ` · ${r.rating}/5` : ""}
-                  {r.date ? ` · ${fmtDate(r.date)}` : ""}
-                </span>
-                <p className="body-sm">“{r.text}”</p>
-              </li>
-            ))}
-            {t.mentions.slice(0, 4).map((m, i) => (
-              <li key={`m${i}`}>
-                <span className="caption">
-                  <MessageCircle size={12} aria-hidden /> Reddit{m.subreddit ? ` · r/${m.subreddit}` : ""}
-                  {m.date ? ` · ${fmtDate(m.date)}` : ""}
-                </span>
-                <p className="body-sm">
-                  {m.url ? (
-                    <a href={m.url} target="_blank" rel="noreferrer">
-                      {m.title || "Thread"}
-                    </a>
-                  ) : (
-                    m.title
-                  )}
-                </p>
-              </li>
-            ))}
-          </ul>
+          {reviews.length + mentions.length === 0 ? <p className="body-sm">{t.reason ?? "We didn't find anything about this building online."}</p> : null}
+          <div className={`talk-cols${reviews.length && mentions.length ? " two" : ""}`}>
+            {reviews.length ? (
+              <div>
+                <h4 className="screen-title talk-head">Newest Google reviews</h4>
+                <ul role="list" className="talk-reviews">
+                  {reviews.map((r, i) => (
+                    <li key={`r${i}`} className="talk-review">
+                      <span className="talk-meta">
+                        {r.rating ? <b>{r.rating}/5</b> : null}
+                        {r.date ? <span>{fmtDate(r.date)}</span> : null}
+                      </span>
+                      <p className="body-sm">{r.text}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {mentions.length ? (
+              <div>
+                <h4 className="screen-title talk-head">Threads on Reddit</h4>
+                <ul role="list" className="talk-threads">
+                  {mentions.map((m, i) => (
+                    <li key={`m${i}`}>
+                      <span className="talk-meta">
+                        <MessageCircle size={13} aria-hidden />
+                        {m.subreddit ? <span>r/{m.subreddit}</span> : null}
+                        {m.date ? <span>{fmtDate(m.date)}</span> : null}
+                      </span>
+                      <p className="body-sm">
+                        {m.url ? (
+                          <a href={m.url} target="_blank" rel="noreferrer">
+                            {m.title || "Thread"}
+                          </a>
+                        ) : (
+                          m.title
+                        )}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
         </>
       )}
       {t.receipts.length ? (
         <p className="source mono">
-          Fetched via Monid from {t.receipts.map((r) => `${r.endpoint} ($${r.priceUsd.toFixed(5)})`).join(", ")}
+          Fetched via Monid from {t.receipts.map((r) => `${r.endpoint} ($${r.priceUsd.toFixed(5)})`).join(", ")} · total ${t.receipts.reduce((a, r) => a + r.priceUsd, 0).toFixed(4)}
         </p>
       ) : null}
     </section>

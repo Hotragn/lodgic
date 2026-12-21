@@ -86,10 +86,11 @@ export const fromText = action({
       try {
         extracted = await new LlmClient().json<Record<string, unknown>>(EXTRACT_SYSTEM, source);
         // Accept the model's address only when it appears verbatim in the listing.
-        address = extractVerbatimAddress(source, extracted.address);
+        // If the model reworded it ("21-52 Crescent Street, Astoria"), fall back to the street address in the text.
+        address = extractVerbatimAddress(source, extracted.address) ?? extractVerbatimAddress(source, null);
         unit = typeof extracted.unit === "string" ? extracted.unit : null;
       } catch {
-        address = null;
+        address = extractVerbatimAddress(source, null);
       }
     }
     if (!address) return { candidates: [], note: "We could not find a street address in that listing. Ask the broker for it, or type it here." };

@@ -42,6 +42,13 @@ import { mentionsAddress, shortAddress } from "../../shared/address";
 export type { Mention, NeighbourTalk, Review };
 
 /** What people say about a building outside city records: Reddit threads and Google Maps reviews. */
+/** Shortens at a word boundary and marks the cut. */
+function clip(text: string, max: number): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  return `${t.slice(0, t.lastIndexOf(" ", max - 1) > max * 0.6 ? t.lastIndexOf(" ", max - 1) : max - 1).replace(/[\s,;:.]+$/, "")}…`;
+}
+
 export class NeighbourTalkSource {
   constructor(private readonly monid: MonidClient) {}
 
@@ -71,7 +78,7 @@ export class NeighbourTalkSource {
       .slice(0, 6)
       .map((p: any) => ({
         title: String(p.title ?? "").slice(0, 160),
-        text: String(p.selftext ?? p.body ?? "").slice(0, 400),
+        text: clip(String(p.selftext ?? p.body ?? ""), 320),
         url: String(p.permalink ? `https://www.reddit.com${p.permalink}` : (p.url ?? "")),
         subreddit: p.subreddit,
         date: p.created_utc ? new Date(p.created_utc * 1000).toISOString().slice(0, 10) : undefined,
@@ -93,7 +100,7 @@ export class NeighbourTalkSource {
     const rev = await this.monid.run<any>("litescrape", "/google/reviews", { queryParams: { place_id: placeId, sort_by: "newestFirst", num: 8 } }, 0.001, 0.00015);
     receipts.push({ endpoint: "litescrape /google/reviews", priceUsd: 0.00015 });
     const reviews: Review[] = (rev?.reviews ?? [])
-      .map((r: any) => ({ rating: Number(r.rating) || undefined, text: String(r.snippet ?? r.extracted_snippet?.original ?? "").slice(0, 400), date: r.iso_date?.slice(0, 10) }))
+      .map((r: any) => ({ rating: Number(r.rating) || undefined, text: clip(String(r.snippet ?? r.extracted_snippet?.original ?? ""), 320), date: r.iso_date?.slice(0, 10) }))
       .filter((r: Review) => r.text.trim().length > 0)
       .slice(0, 8);
     return { reviews, place: info };

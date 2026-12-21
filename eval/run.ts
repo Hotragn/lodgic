@@ -231,7 +231,7 @@ type ResTasks = { tasks: Array<{ bbl: string; text: string; kind: string; boroug
 async function resolution() {
   const { data, sha256 } = load<ResTasks>("resolution.json");
   const env = readFileSync(join(ROOT, ".env.local"), "utf8");
-  const url = /VITE_CONVEX_URL=(\S+)/.exec(env)?.[1] ?? process.env.VITE_CONVEX_URL;
+  const url = process.env.EVAL_CONVEX_URL ?? /VITE_CONVEX_URL=(\S+)/.exec(env)?.[1] ?? process.env.VITE_CONVEX_URL;
   if (!url) throw new Error("Run `npx convex dev` first, or set VITE_CONVEX_URL.");
   const client = new ConvexHttpClient(url);
   const rows: any[] = [];
@@ -260,7 +260,7 @@ async function resolution() {
     ms: { p50: pct(rows.map((r) => r.ms), 50), p95: pct(rows.map((r) => r.ms), 95) },
     misses: rows.filter((r) => !r.correct).map((r) => ({ text: r.text, expected: r.bbl, got: r.top ?? null, inTop3: r.inTop3 ?? false, error: r.error, note: r.note })),
   };
-  writeFileSync(join(OUT, "resolution.json"), JSON.stringify({ summary, rows }, null, 2) + "\n");
+  writeFileSync(join(OUT, process.env.EVAL_OUT ?? "resolution.json"), JSON.stringify({ summary, rows }, null, 2) + "\n");
   console.log(JSON.stringify(summary, null, 2));
 }
 
