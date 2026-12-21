@@ -19,7 +19,7 @@
 
 - **Convex:** schema, streaming answers into rows, shared boards, Query tools, nightly re-check cron, rate limiter (`convex/schema.ts`, `convex/answers.ts`, `convex/boards.ts`, `convex/records.ts`, `convex/crons.ts`, `convex/convex.config.ts`)
 - **Firecrawl:** wired in but optional, and off without a key: reads pasted listing links from sites that block plain requests only when `FIRECRAWL_API_KEY` is set (`convex/resolve.ts`)
-- **Sentry:** wired in but optional, and off without a DSN (`SENTRY_DSN`, `VITE_SENTRY_DSN`): browser errors and tracing, server envelopes for data-source failures, answer transactions, repair warnings, cron monitor and a heat-data alert (`src/main.tsx`, `src/components/LiveScreen.tsx`, `convex/lib/sentry.ts`, `convex/crons.ts`)
+- **Sentry:** live in the deployed app (`VITE_SENTRY_DSN` set on GitHub Pages, `SENTRY_DSN` supported on Convex): browser errors and tracing, server envelopes for data-source failures, answer transactions, repair warnings, cron monitor and a heat-data alert (`src/main.tsx`, `src/components/LiveScreen.tsx`, `convex/lib/sentry.ts`, `convex/crons.ts`)
 
 ## Log
 
