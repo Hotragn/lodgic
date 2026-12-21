@@ -38,6 +38,7 @@ export class MonidClient extends HttpSource {
 }
 
 import type { Mention, NeighbourTalk, Review } from "../../shared/types";
+import { mentionsAddress, shortAddress } from "../../shared/address";
 export type { Mention, NeighbourTalk, Review };
 
 /** What people say about a building outside city records: Reddit threads and Google Maps reviews. */
@@ -46,8 +47,9 @@ export class NeighbourTalkSource {
 
   async lookup(address: string, borough: string): Promise<NeighbourTalk> {
     if (!this.monid.available) return { available: false, reason: "Online reviews and posts aren't switched on in this demo. The city's records work as usual.", mentions: [], reviews: [], receipts: [] };
+    if (!/^\s*\d/.test(address)) return { available: true, reason: "We need a street address to look this building up online.", mentions: [], reviews: [], receipts: [] };
     const receipts: NeighbourTalk["receipts"] = [];
-    const [reddit, google] = await Promise.allSettled([this.reddit(address, borough, receipts), this.google(address, borough, receipts)]);
+    const [reddit, google] = await Promise.allSettled([this.reddit(address, receipts), this.google(address, borough, receipts)]);
     return {
       available: true,
       mentions: reddit.status === "fulfilled" ? reddit.value : [],
@@ -58,28 +60,42 @@ export class NeighbourTalkSource {
     };
   }
 
-  private async reddit(address: string, borough: string, receipts: NeighbourTalk["receipts"]): Promise<Mention[]> {
-    const out = await this.monid.run<{ posts?: any[]; data?: any[] }>("scrapecreators", "/reddit/search", { queryParams: { query: `"${address}" ${borough}`, sort: "relevance" } }, 0.004, 0.00188);
+  private async reddit(address: string, receipts: NeighbourTalk["receipts"]): Promise<Mention[]> {
+    // People write "439 W 48th St", not "439 West 48th Street"; search that form, then keep only posts
+    // that name the house number and the street, so unrelated threads never reach the screen.
+    const out = await this.monid.run<{ posts?: any[]; data?: any[] }>("scrapecreators", "/reddit/search", { queryParams: { query: `"${shortAddress(address)}"`, sort: "relevance" } }, 0.004, 0.00188);
     receipts.push({ endpoint: "scrapecreators /reddit/search", priceUsd: 0.00188 });
     const posts = out?.posts ?? out?.data ?? [];
-    return posts.slice(0, 6).map((p: any) => ({
-      title: String(p.title ?? "").slice(0, 160),
-      text: String(p.selftext ?? p.body ?? "").slice(0, 400),
-      url: String(p.url ?? (p.permalink ? `https://www.reddit.com${p.permalink}` : "")),
-      subreddit: p.subreddit,
-      date: p.created_utc ? new Date(p.created_utc * 1000).toISOString().slice(0, 10) : undefined,
-    }));
+    return posts
+      .filter((p: any) => mentionsAddress(`${p.title ?? ""} ${p.selftext ?? p.body ?? ""}`, address))
+      .slice(0, 6)
+      .map((p: any) => ({
+        title: String(p.title ?? "").slice(0, 160),
+        text: String(p.selftext ?? p.body ?? "").slice(0, 400),
+        url: String(p.permalink ? `https://www.reddit.com${p.permalink}` : (p.url ?? "")),
+        subreddit: p.subreddit,
+        date: p.created_utc ? new Date(p.created_utc * 1000).toISOString().slice(0, 10) : undefined,
+      }));
   }
 
   private async google(address: string, borough: string, receipts: NeighbourTalk["receipts"]): Promise<{ reviews: Review[]; place?: NeighbourTalk["place"] }> {
-    const search = await this.monid.run<any>("litescrape", "/google/maps", { queryParams: { q: `${address}, ${borough}, NY` } }, 0.001, 0.00015);
+    // "<address> apartments" finds a building's own Google listing when it has one; nearby buildings
+    // can come back too, so keep only a result at this house number on this street.
+    const search = await this.monid.run<any>("litescrape", "/google/maps", { queryParams: { q: `${address} apartments, ${borough}, NY`, type: "search", gl: "us" } }, 0.001, 0.00015);
     receipts.push({ endpoint: "litescrape /google/maps", priceUsd: 0.00015 });
-    const place = search?.place_results ?? search?.local_results?.[0] ?? search?.results?.[0];
-    const placeId = place?.place_id ?? place?.data_id;
-    if (!placeId) return { reviews: [] };
-    const rev = await this.monid.run<any>("litescrape", "/google/reviews", { queryParams: { place_id: placeId, sort_by: "newestFirst" } }, 0.001, 0.00015);
+    const candidates: any[] = [search?.place_results, ...(search?.local_results ?? [])].filter(Boolean);
+    const place = candidates.find((c) => mentionsAddress(`${c.address ?? ""} ${c.title ?? ""}`, address));
+    const placeId = place?.place_id;
+    const count = Number(place?.reviews) || 0;
+    const info = { name: place?.title ?? place?.name, rating: Number(place?.rating) || undefined, count: count || undefined };
+    // Most buildings are on Google Maps as a plain address with no reviews; don't pay to ask for none.
+    if (!placeId || count === 0) return { reviews: [], place: info };
+    const rev = await this.monid.run<any>("litescrape", "/google/reviews", { queryParams: { place_id: placeId, sort_by: "newestFirst", num: 8 } }, 0.001, 0.00015);
     receipts.push({ endpoint: "litescrape /google/reviews", priceUsd: 0.00015 });
-    const reviews: Review[] = (rev?.reviews ?? []).slice(0, 8).map((r: any) => ({ rating: Number(r.rating) || undefined, text: String(r.snippet ?? r.text ?? "").slice(0, 400), date: r.iso_date?.slice(0, 10) ?? r.date }));
-    return { reviews, place: { name: place?.title ?? place?.name, rating: Number(place?.rating) || undefined, count: Number(place?.reviews) || undefined } };
+    const reviews: Review[] = (rev?.reviews ?? [])
+      .map((r: any) => ({ rating: Number(r.rating) || undefined, text: String(r.snippet ?? r.extracted_snippet?.original ?? "").slice(0, 400), date: r.iso_date?.slice(0, 10) }))
+      .filter((r: Review) => r.text.trim().length > 0)
+      .slice(0, 8);
+    return { reviews, place: info };
   }
 }

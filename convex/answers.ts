@@ -159,7 +159,7 @@ export const compose = internalAction({
         model = cached.model;
         firstTokenMs = Date.now() - started;
       } else for await (const delta of llm.stream(system, messages, (c, fb) => {
-        model = c.model;
+        model = c.provider === "nebius" ? `${c.model.split("/").pop()} on Nebius` : c.model;
         fallback = fb;
       })) {
         if (firstTokenMs === undefined) firstTokenMs = Date.now() - started;

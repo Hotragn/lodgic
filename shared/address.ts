@@ -38,10 +38,36 @@ export function matchesHouseNumber(typed: string, candidateLabel: string): boole
 }
 
 // Places people paste that GeoSearch would otherwise fuzzy-match to a similar street in the five boroughs.
-const ELSEWHERE = /\b(washington,?\s+d\.?c\.?|new jersey|jersey city|hoboken|newark|yonkers|westchester|long island|nassau county|connecticut|boston|philadelphia|chicago|los angeles|san francisco)\b/i;
+const ELSEWHERE = /\b(washington,?\s+d\.?c\.?|new jersey|jersey city|hoboken|newark|yonkers|westchester|long island(?!\s+city)|nassau county|connecticut|boston|philadelphia|chicago|los angeles|san francisco)\b/i;
 const OTHER_STATE = /,\s*(?:DC|NJ|CT|MA|PA|CA|IL|TX|FL|WA|DE|MD|VA|NH|VT|RI|ME)\b(?:\s+\d{5})?\s*$/;
 
 /** True when the text clearly names a place outside New York City. */
 export function outsideNyc(text: string): boolean {
   return ELSEWHERE.test(text) || OTHER_STATE.test(text.trim());
+}
+
+const STREET_SHORT: Array<[RegExp, string]> = [
+  [/\bwest\b/gi, "W"], [/\beast\b/gi, "E"], [/\bnorth\b/gi, "N"], [/\bsouth\b/gi, "S"],
+  [/\bstreet\b/gi, "St"], [/\bavenue\b/gi, "Ave"], [/\bboulevard\b/gi, "Blvd"], [/\bplace\b/gi, "Pl"],
+  [/\broad\b/gi, "Rd"], [/\bdrive\b/gi, "Dr"], [/\bparkway\b/gi, "Pkwy"], [/\blane\b/gi, "Ln"],
+  [/\bcourt\b/gi, "Ct"], [/\bterrace\b/gi, "Ter"],
+];
+
+/** The way people write an address in posts: "439 West 48th Street" -> "439 W 48th St". */
+export function shortAddress(address: string): string {
+  let s = address.trim().replace(/\s+/g, " ");
+  for (const [re, to] of STREET_SHORT) s = s.replace(re, to);
+  return s;
+}
+
+/** True when a post really talks about this building: it names the house number and the street. */
+export function mentionsAddress(text: string, address: string): boolean {
+  const num = houseNumber(address);
+  if (!num) return false;
+  const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9 -]/g, " ");
+  const t = ` ${flat(text)} `;
+  if (!new RegExp(`(^|[^0-9-])${num.replace(/-/g, "-?")}([^0-9]|$)`, "i").test(t)) return false;
+  // The street's distinctive word: "48th", "center", "lincoln". Skip direction and type words.
+  const words = flat(shortAddress(address)).split(" ").slice(1).filter((w) => w && !/^(w|e|n|s|st|ave|blvd|pl|rd|dr|pkwy|ln|ct|ter)$/.test(w));
+  return words.length === 0 || words.some((w) => t.includes(` ${w}`));
 }

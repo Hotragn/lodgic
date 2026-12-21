@@ -1,19 +1,35 @@
 // Model access. Models are tried in order; the next takes over when one errors (503 overload, 429 quota)
 // or has not produced a token within FIRST_TOKEN_MS. On Dec 18 Gemini returned HTTP 503 on 8 of 13 first
 // attempts; on Dec 19 the free-tier daily quota for gemini-3.5-flash-lite ran out, and on Dec 20 both Gemini
-// models and Groq's 100 requests a day for gpt-oss-120b ran out. Hence a chain.
+// models and Groq's 100 requests a day for gpt-oss-120b ran out. Hence a chain, led by a paid model on
+// Nebius Token Factory (OpenAI-compatible), with the free tiers behind it.
 import { sentry } from "./sentry";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
-export type ModelChoice = { provider: "gemini" | "groq"; model: string };
+export type Provider = "gemini" | "nebius" | "groq";
+export type ModelChoice = { provider: Provider; model: string };
 
-const GEMINI_MODELS = (process.env.GEMINI_MODELS ?? "gemini-3.5-flash-lite,gemini-3.1-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
-export const CHAIN: ModelChoice[] = [
-  ...GEMINI_MODELS.map((model) => ({ provider: "gemini" as const, model })),
-  // Groq's free tier allows 100 requests a day per model, so a second model adds a second allowance.
-  ...(process.env.GROQ_MODELS ?? process.env.GROQ_MODEL ?? "openai/gpt-oss-120b,openai/gpt-oss-20b").split(",").map((m) => ({ provider: "groq" as const, model: m.trim() })).filter((c) => c.model),
-];
+const list = (v: string | undefined, fallback: string) => (v ?? fallback).split(",").map((m) => m.trim()).filter(Boolean);
+
+/** LLM_CHAIN overrides the order: "nebius:deepseek-ai/DeepSeek-V4.1-Flash-1017-fast,gemini:gemini-3.5-flash-lite". */
+function chainFromEnv(): ModelChoice[] {
+  const override = process.env.LLM_CHAIN;
+  if (override) {
+    return list(override, "").map((entry) => {
+      const i = entry.indexOf(":");
+      return { provider: entry.slice(0, i) as Provider, model: entry.slice(i + 1) };
+    }).filter((c) => ["gemini", "nebius", "groq"].includes(c.provider) && c.model);
+  }
+  return [
+    // Paid credits on Nebius: no free-tier daily cap. Skipped when NEBIUS_API_KEY is not set.
+    ...(process.env.NEBIUS_API_KEY ? list(process.env.NEBIUS_MODELS, "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast").map((model) => ({ provider: "nebius" as const, model })) : []),
+    ...list(process.env.GEMINI_MODELS, "gemini-3.5-flash-lite,gemini-3.1-flash-lite").map((model) => ({ provider: "gemini" as const, model })),
+    // Groq's free tier allows 100 requests a day per model, so a second model adds a second allowance.
+    ...list(process.env.GROQ_MODELS ?? process.env.GROQ_MODEL, "openai/gpt-oss-120b,openai/gpt-oss-20b").map((model) => ({ provider: "groq" as const, model })),
+  ];
+}
+export const CHAIN: ModelChoice[] = chainFromEnv();
 
 const FIRST_TOKEN_MS = 3500;
 const TOTAL_MS = 45_000;
@@ -65,6 +81,7 @@ export class LlmClient {
   constructor(
     private readonly geminiKey = process.env.GEMINI_API_KEY,
     private readonly groqKey = process.env.GROQ_API_KEY,
+    private readonly nebiusKey = process.env.NEBIUS_API_KEY,
   ) {}
 
   private request(choice: ModelChoice, system: string, messages: ChatMessage[], signal: AbortSignal, json = false): Promise<Response> {
@@ -82,18 +99,22 @@ export class LlmClient {
         signal,
       });
     }
-    if (!this.groqKey) throw new ModelError("groq", "GROQ_API_KEY is not set");
+    const openAi = choice.provider === "nebius"
+      ? { url: "https://api.tokenfactory.nebius.com/v1/chat/completions", key: this.nebiusKey, name: "NEBIUS_API_KEY" }
+      : { url: "https://api.groq.com/openai/v1/chat/completions", key: this.groqKey, name: "GROQ_API_KEY" };
+    if (!openAi.key) throw new ModelError(choice.provider, `${openAi.name} is not set`);
     const body = {
       model: choice.model,
       stream: true,
       temperature: 0.2,
-      reasoning_effort: "low",
+      // gpt-oss reasons before it answers; keep that short. Other models don't take the field.
+      ...(choice.model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
       ...(json ? { response_format: { type: "json_object" } } : {}),
       messages: [{ role: "system", content: system }, ...messages],
     };
-    return fetch("https://api.groq.com/openai/v1/chat/completions", {
+    return fetch(openAi.url, {
       method: "POST",
-      headers: { authorization: `Bearer ${this.groqKey}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${openAi.key}`, "content-type": "application/json" },
       body: JSON.stringify(body),
       signal,
     });
