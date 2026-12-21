@@ -191,7 +191,9 @@ export function median(values: number[]): number {
 }
 
 /** A plain sentence comparing a building with its peers. */
-export function peerSentence(pct: number, what: string, peerLabel: string, zeroShare?: number): string {
+export function peerSentence(pct: number, what: string, peerLabel: string, zeroShare?: number, count?: number): string {
+  // One or two reports can rank above half of buildings where most have none; say it plainly instead of alarming.
+  if (count !== undefined && count > 0 && count <= 2 && pct < 90) return `Only ${count} here, about typical for ${peerLabel}.`;
   if (zeroShare !== undefined) return `No ${what} here in this period. ${zeroShare >= 0.5 ? "Most" : zeroShare >= 0.25 ? "Some" : "Few"} ${peerLabel} had none either.`;
   if (pct >= 90) return `More ${what} than ${pct >= 99 ? "almost all" : "9 in 10"} ${peerLabel}.`;
   if (pct >= 75) return `More ${what} than 3 in 4 ${peerLabel}.`;

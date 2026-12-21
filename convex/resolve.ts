@@ -80,7 +80,10 @@ export const fromText = action({
     let address: string | null = null;
     let unit: string | null = null;
     let extracted: Record<string, unknown> = {};
-    if (looksLikeAddress(source) && source.length < 120) {
+    // Our sample listings always carry a plain street address; never spend a model call on them.
+    if (/^Sample listing\./.test(source)) {
+      address = extractVerbatimAddress(source, null);
+    } else if (looksLikeAddress(source) && source.length < 120) {
       address = extractVerbatimAddress(source, null) ?? source;
     } else {
       try {

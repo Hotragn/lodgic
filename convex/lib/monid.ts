@@ -42,6 +42,16 @@ import { mentionsAddress, shortAddress } from "../../shared/address";
 export type { Mention, NeighbourTalk, Review };
 
 /** What people say about a building outside city records: Reddit threads and Google Maps reviews. */
+/**
+ * Four of the newest reviews, but never only the happy ones: the lowest-rated recent review (3 stars or
+ * fewer) is always included, so the cards don't contradict the overall rating.
+ */
+function balanced(reviews: Review[]): Review[] {
+  const low = reviews.filter((r) => (r.rating ?? 5) <= 3).slice(0, 2);
+  const rest = reviews.filter((r) => !low.includes(r));
+  return [...rest.slice(0, 4 - low.length), ...low].sort((a, b) => String(b.date ?? "").localeCompare(String(a.date ?? "")));
+}
+
 /** Shortens at a word boundary and marks the cut. */
 function clip(text: string, max: number): string {
   const t = text.replace(/\s+/g, " ").trim();
@@ -75,6 +85,8 @@ export class NeighbourTalkSource {
     const posts = out?.posts ?? out?.data ?? [];
     return posts
       .filter((p: any) => mentionsAddress(`${p.title ?? ""} ${p.selftext ?? p.body ?? ""}`, address))
+      // Sublet and lease-takeover ads name the address but say nothing about living there.
+      .filter((p: any) => !/lease ?takeover|sublet|sublease|for rent|\bad\b|promo|introducing/i.test(`${p.subreddit ?? ""} ${p.title ?? ""}`))
       .slice(0, 6)
       .map((p: any) => ({
         title: String(p.title ?? "").slice(0, 160),
@@ -97,12 +109,11 @@ export class NeighbourTalkSource {
     const info = { name: place?.title ?? place?.name, rating: Number(place?.rating) || undefined, count: count || undefined };
     // Most buildings are on Google Maps as a plain address with no reviews; don't pay to ask for none.
     if (!placeId || count === 0) return { reviews: [], place: info };
-    const rev = await this.monid.run<any>("litescrape", "/google/reviews", { queryParams: { place_id: placeId, sort_by: "newestFirst", num: 8 } }, 0.001, 0.00015);
+    const rev = await this.monid.run<any>("litescrape", "/google/reviews", { queryParams: { place_id: placeId, sort_by: "newestFirst", num: 20 } }, 0.001, 0.00015);
     receipts.push({ endpoint: "litescrape /google/reviews", priceUsd: 0.00015 });
     const reviews: Review[] = (rev?.reviews ?? [])
       .map((r: any) => ({ rating: Number(r.rating) || undefined, text: clip(String(r.snippet ?? r.extracted_snippet?.original ?? ""), 320), date: r.iso_date?.slice(0, 10) }))
-      .filter((r: Review) => r.text.trim().length > 0)
-      .slice(0, 8);
-    return { reviews, place: info };
+      .filter((r: Review) => r.text.trim().length > 0);
+    return { reviews: balanced(reviews), place: info };
   }
 }

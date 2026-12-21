@@ -360,3 +360,12 @@ body:has(> #root > .workspace) { overflow: hidden; }
 .talk-threads p { margin: 2px 0 0; }
 .talk-meta { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8125rem; color: var(--muted); }
 .talk-meta b { color: var(--ink); font-weight: 600; }
+
+/* Landing: on wide screens, a real record sits beside the paste box. */
+.hero-shot { display: none; margin: 0; }
+@media (min-width: 1200px) {
+  .hero-wrap { display: grid; grid-template-columns: minmax(0, 600px) minmax(0, 600px); gap: 56px; justify-content: center; align-items: center; padding: 0 var(--gutter); }
+  .hero-wrap > .hero.column { margin: 0; padding: var(--s-16) 0 0; max-width: none; }
+  .hero-shot { display: grid; gap: var(--s-2); padding-top: var(--s-16); }
+  .hero-shot img { width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(28, 26, 22, .06), 0 18px 48px -18px rgba(28, 26, 22, .28); background: var(--surface); }
+}

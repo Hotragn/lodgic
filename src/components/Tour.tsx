@@ -25,6 +25,12 @@ export function Tour() {
       if (document.querySelector('[data-tour="verdict"]')) {
         clearInterval(t);
         setStep(0);
+        // Shown once per browser: a later answer or reload never brings it back over the screen.
+        try {
+          localStorage.setItem(KEY, "1");
+        } catch {
+          /* ignore */
+        }
       }
     }, 400);
     const giveUp = setTimeout(() => clearInterval(t), 20_000);
@@ -48,7 +54,8 @@ export function Tour() {
       // Above the target when it fits under the top bar, so the card doesn't cover what comes next; else below.
       const r = el.getBoundingClientRect();
       const h = card.current?.offsetHeight ?? 180;
-      const above = r.top - 12 - h > 72;
+      // Below the target, so it never covers the building's name and address above the verdict.
+      const above = STEPS[step].target === "ask" && r.top - 12 - h > 72;
       const top = above ? r.top - 12 - h : Math.min(r.bottom + 12, window.innerHeight - h - 12);
       setPos({ top, left: Math.min(Math.max(12, r.left), window.innerWidth - 296) });
     };

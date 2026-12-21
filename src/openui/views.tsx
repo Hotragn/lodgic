@@ -174,7 +174,7 @@ export const BuildingCardView: R = ({ props }) => {
       <p className="owner-line">
         {b.owner ? (
           <>
-            Registered owner: {b.owner}.{" "}
+            Registered owner: {String(b.owner).replace(/\.+$/, "")}.{" "}
           </>
         ) : b.registered ? (
           <>The registration on file doesn't name a corporate owner. </>
@@ -302,7 +302,7 @@ function winterMonths(winter: number, counts: Map<string, number>, today: string
 function PeerCard({ heat }: { heat: HeatRecord }) {
   const p = heat.peer;
   const isCurrent = heat.winter === currentWinter();
-  const severity = !p ? "fine" : p.percentile >= 75 ? "serious" : p.percentile >= 50 ? "ask" : "fine";
+  const severity = !p || heat.total <= 2 ? "fine" : p.percentile >= 75 ? "serious" : p.percentile >= 50 ? "ask" : "fine";
   return (
     <div className="card peer-card">
       <h3>Compared with similar buildings</h3>

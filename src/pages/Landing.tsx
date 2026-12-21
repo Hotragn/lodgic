@@ -118,6 +118,7 @@ export function Landing() {
         ) : null}
       </TopBar>
       <main className="landing">
+        <div className="hero-wrap">
         <section className="hero column">
           <p className="eyebrow">New York City · live city records</p>
           <h1 className="display">Know a New York building before you sign the lease.</h1>
@@ -266,6 +267,16 @@ export function Landing() {
             </div>
           </div>
         </section>
+        <figure className="hero-shot" aria-label="An example record">
+          <img
+            src={`${import.meta.env.BASE_URL}example-record.webp`}
+            width={1400}
+            height={926}
+            alt="Lodgic's record for 1226 Lincoln Place, Brooklyn: 17 immediately hazardous problems still open, and 357 heat complaints last winter shown as a calendar of mostly blue days, more than almost all similar buildings nearby."
+          />
+          <figcaption className="caption">1226 Lincoln Place, Brooklyn, from the city's records on Dec 21, 2026. Tap "2BR in Crown Heights" to open it live.</figcaption>
+        </figure>
+        </div>
 
         <section id="how" className="steps column">
           {[

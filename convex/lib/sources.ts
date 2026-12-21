@@ -245,7 +245,7 @@ export class BuildingRecords {
     const pct = percentileRank(rate, rates);
     const peerLabel = `buildings with ${SIZE_BAND_LABEL[band]} in the same ZIP code`;
     const zeroShare = value === 0 ? rates.filter((r) => r === 0).length / rates.length : undefined;
-    return { percentile: pct, sentence: peerSentence(pct, what, peerLabel, zeroShare), peerLabel, peerCount: rates.length, ratePer10Units: round1(rate), medianPer10Units: round1(median(rates)) };
+    return { percentile: pct, sentence: peerSentence(pct, what, peerLabel, zeroShare, value), peerLabel, peerCount: rates.length, ratePer10Units: round1(rate), medianPer10Units: round1(median(rates)) };
   }
 
   async problems(bbl: string, info?: BuildingInfo): Promise<ProblemsRecord> {
