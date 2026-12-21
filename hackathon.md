@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** deepseek-ai/DeepSeek-V4.1-Flash-1017-fast and Qwen/Qwen3-30B-A3B-Instruct-2507 on Nebius Token Factory (first), gemini-3.5-flash-lite, gemini-3.1-flash-lite, openai/gpt-oss-120b and openai/gpt-oss-20b on Groq (fallbacks)
 - **Started:** 2026-12-18T13:00:00Z
-- **Last updated:** 2026-12-21T04:20:00Z
+- **Last updated:** 2026-12-21T04:50:00Z
 
 ## Partner evidence
 
@@ -110,3 +110,10 @@ screens, the first-run tour no longer covers the building name, the Monid card
 always includes the newest low-rated reviews and drops sublet ads, and a plainer
 line for buildings with one or two complaints (`src/pages/Landing.tsx`,
 `src/components/Tour.tsx`, `convex/lib/monid.ts`, `shared/records.ts`).
+
+### 2026-12-21 - d4b1e23
+The README opens with a 7-second loop recorded from the live app: a plain chat
+answer about heat at 1226 Lincoln Place next to Lodgic's record for the same
+building, with the baseline disclosed under it (`docs/screens/chat-vs-lodgic.gif`).
+A live smoke test passed: all four samples, the Monid card, the OpenUI Lang panel
+and a share link, with no console errors.
