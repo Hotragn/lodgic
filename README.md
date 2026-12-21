@@ -106,12 +106,12 @@ The addresses come from the city's own address file, reformatted. Real listings 
 | Answers with a number the model typed | 0 |
 | Answers querying a building id the model wasn't given | 0 |
 | First token | p50 838 ms, p95 2,463 ms |
-| First visible change to the screen | p50 901 ms, p95 2,563 ms |
+| First visible change to the screen | p50 938 ms, p95 2,860 ms |
 | Whole answer | p50 1,198 ms, p95 3,312 ms |
 | Size of an answer (the patch) | p50 297 characters |
 | Models that answered | gemini-3.5-flash-lite 22, gemini-3.1-flash-lite 11, gpt-oss-120b on Groq 7 |
 
-Timings are over 39 answers: the machine running the eval went to sleep during one comparison, and its timer reads 58 minutes. That row is still in the results file. The slowest of the 39 took 12.0 s: its first change reached the screen at 2.0 s, then Gemini took ten more seconds to finish a 265-character patch.
+The machine running the eval went to sleep during one comparison, and that row's timer reads 58 minutes. It is left in the results file and in the percentiles above; it is the single slowest answer, so it sits above every p95 shown. One other answer arrived in a single write, so it has no separate first-change time; the first-change row is over the other 39. Apart from that one, the slowest answer took 12.0 s: its first change reached the screen at 2.0 s, then Gemini took ten more seconds to finish a 265-character patch.
 
 Comparisons offered the "Save both to the board" button (a generated `Mutation`) in 3 of 8 answers. For the heat question the model kept last winter, the full one, in all 8.
 
