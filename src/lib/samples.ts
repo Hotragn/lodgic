@@ -18,6 +18,11 @@ export const SAMPLES: Sample[] = [
     label: "1BR in Astoria (a quiet one)",
     text: "Sample listing. Bright 1BR in Astoria, 21-52 Crescent Street, Queens. $2,300/month, available February. Heat and hot water included. Laundry in the building. Contact the broker to see it.",
   },
+  {
+    id: "lic",
+    label: "Waterfront 1BR in Long Island City",
+    text: "Sample listing. Waterfront 1BR in Long Island City, 47-05 Center Boulevard, Queens. $4,100/month, available February. Doorman, gym and roof deck. Contact the leasing office to see it.",
+  },
 ];
 
 export const isSample = (text: string) => SAMPLES.some((s) => s.text === text);
