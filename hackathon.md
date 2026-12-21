@@ -78,6 +78,6 @@ refreshed the screenshots, linked the saved queries behind the README's 311
 counts, and added the GitHub Pages workflow (`src/app.css`, `src/pages/Board.tsx`,
 `docs/screens/`, `.github/workflows/pages.yml`).
 
-### 2026-12-20 - deploy
+### 2026-12-20 - 601b18f
 Deployed the backend to Convex cloud and the frontend to GitHub Pages, and made
 the repository public (`README.md`, `hackathon.md`).
