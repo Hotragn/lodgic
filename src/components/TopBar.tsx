@@ -5,7 +5,7 @@ export function TopBar({ children }: { children?: ReactNode }) {
   return (
     <header className="topbar">
       <Link to="/" className="brand" aria-label="Lodgic home">
-        <img src="/logo.svg" alt="Lodgic" height={24} />
+        <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="Lodgic" height={24} />
       </Link>
       <nav className="topbar-actions">{children}</nav>
     </header>

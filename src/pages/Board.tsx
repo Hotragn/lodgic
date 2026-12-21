@@ -166,6 +166,7 @@ export function Board() {
         />
       ) : (
         <main className="workspace">
+          <div className="workspace-scroll">
           <div className="column-wide">
             <div className="thread-head">
               <button className="btn btn-quiet back" onClick={() => navigate("/")}>
@@ -221,6 +222,7 @@ export function Board() {
                 />
               </div>
             ) : null}
+          </div>
           </div>
 
           <form

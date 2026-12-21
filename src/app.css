@@ -83,7 +83,21 @@ mark { background: var(--accent-soft); color: var(--ink); border-radius: var(--r
 .preview-frame { margin-top: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--bg); padding: var(--s-6); box-shadow: var(--shadow-2); pointer-events: auto; }
 
 /* ---------- Workspace ---------- */
-.workspace { padding-bottom: 160px; }
+/* The screen view fills the viewport: the record scrolls in its own area above the ask box,
+   so content never slides underneath the box. */
+body:has(> #root > .workspace) { overflow: hidden; }
+.workspace {
+  height: calc(100vh - var(--topbar-h));
+  height: calc(100dvh - var(--topbar-h));
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.workspace-scroll {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding-bottom: var(--s-6);
+}
 .thread-head { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-4) 0 var(--s-2); }
 .thread-head .back { flex-shrink: 0; }
 .history { display: flex; gap: var(--s-2); min-width: 0; padding-right: var(--s-8); }
@@ -95,8 +109,8 @@ mark { background: var(--accent-soft); color: var(--ink); border-radius: var(--r
 .screen-wrap.is-streaming .screen-body > :last-child::after { content: ""; display: block; height: 2px; margin-top: var(--s-3); background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 200% 100%; animation: lodgic-shimmer 1.2s linear infinite; border-radius: 2px; }
 
 .askbox {
-  position: fixed; left: 50%; transform: translateX(-50%);
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  position: relative; flex: 0 0 auto;
+  margin: var(--s-2) auto calc(16px + env(safe-area-inset-bottom));
   width: min(720px, calc(100% - 32px));
   display: flex; align-items: flex-end; gap: var(--s-2);
   background: var(--surface); border: 1px solid var(--control); border-radius: var(--r-xl);

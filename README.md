@@ -10,9 +10,9 @@
 
 ## The problem
 
-New York tenants file hundreds of thousands of heat complaints every winter: 341,824 to 311 between October 2025 and May 2026, and 24,627 in the first 17 days of December 2026 alone (NYC Open Data, dataset `erm2-nwe9`, counted by us on December 20, 2026; recent counts grow a little as late reports arrive). The building you are about to rent has a public record of all of it, plus every problem a city inspector found and who owns it. But that record lives in four datasets with tax-lot ids and codes like "class C", and nobody reads it before signing.
+New York tenants file hundreds of thousands of heat complaints every winter: 341,824 to 311 between October 2025 and May 2026, and 24,627 in the first 17 days of December 2026 alone (NYC Open Data, dataset `erm2-nwe9`, counted by us on December 20, 2026; the queries and their saved responses are in [`eval/data/heat-complaint-counts.json`](eval/data/heat-complaint-counts.json); recent counts grow a little as late reports arrive). The building you are about to rent has a public record of all of it, plus every problem a city inspector found and who owns it. But that record lives in four datasets with tax-lot ids and codes like "class C", and nobody reads it before signing.
 
-A chat assistant does not fix this. Ask one "will I have heat in this building?" and you get a paragraph about the city's heat law, or a note that it can't see the building's records (that is what the plain-chat baseline in our evaluation wrote). A renter needs to see the winter at a glance, tap to a different winter, filter to pests, put two buildings side by side and send the result to a roommate.
+A chat assistant answers in paragraphs, and a paragraph can't show which days the heat was out or which problems are still open. In our evaluation, a plain-chat baseline given the same building summary mostly repeated those few figures and had nothing more to add (see [Evaluation](#evaluation)). A renter needs to see the winter at a glance, tap to a different winter, filter to pests, put two buildings side by side and send the result to a roommate.
 
 ## What it does
 
@@ -23,6 +23,8 @@ A chat assistant does not fix this. Ask one "will I have heat in this building?"
 5. **Share a board.** Every search lives on a board with a link. Roommates who open it see the same screens arrive live, save buildings, vote and leave notes. No sign-in. Each night Lodgic re-checks saved buildings and flags new heat complaints or problems.
 
 <p align="center"><img src="docs/screens/compare.png" alt="Two buildings side by side, each with its heat calendar and open problems" width="860"></p>
+
+<p align="center"><img src="docs/screens/board.png" alt="A shared board with two saved buildings, votes and notes" width="860"></p>
 
 ## How OpenUI does the work
 
@@ -64,7 +66,7 @@ next = FollowUps(["Show mold instead", "What should I ask the landlord?"])
 ```
 
 - **Streaming through Convex.** The model's output is written into the board's `answers` row as it arrives (complete lines only, every 300 ms). Every browser on the board renders that row through a live `useQuery`, so a roommate on another phone sees the screen build at the same moment.
-- **Model chain.** gemini-3.5-flash-lite first, then gemini-3.1-flash-lite, then openai/gpt-oss-120b and openai/gpt-oss-20b on Groq. The next model takes over on an error or if no token arrives within 3.5 s. A model that hits its quota is skipped until the quota window it reports has passed, and if every model is rate-limited for only a few seconds, Lodgic waits once and tries again. On Dec 18 Gemini returned HTTP 503 on 8 of 13 first attempts in our probe; on Dec 19 the free-tier daily quota for 3.5-flash-lite ran out; on Dec 20, after a day of evaluation runs, both Gemini models and Groq's free allowance of 100 requests a day for gpt-oss-120b ran out. Free tiers are fine for trying Lodgic, but a public demo needs a paid key.
+- **Model chain.** gemini-3.5-flash-lite first, then gemini-3.1-flash-lite, then openai/gpt-oss-120b and openai/gpt-oss-20b on Groq. The next model takes over on an error or if no token arrives within 3.5 s. A model that hits its quota is skipped until the quota window it reports has passed, and if every model is rate-limited for only a few seconds, Lodgic waits once and tries again. On Dec 19 the free-tier daily quota for 3.5-flash-lite ran out; on Dec 20, after a day of evaluation runs, both Gemini models and Groq's free allowance of 100 requests a day for gpt-oss-120b ran out. Free tiers are fine for trying Lodgic, but a public demo needs a paid key.
 - **Answer cache.** The same question on the same screen reuses the earlier program; the numbers are still fetched fresh.
 - **City data.** Results are cached in a Convex table. When NYC Open Data is down (it returned HTTP 503 for hours on Dec 19), Lodgic retries once and then serves the last good copy.
 - **Abuse limits.** `@convex-dev/rate-limiter` caps answers per visitor and overall, since the demo has no sign-in.
@@ -73,7 +75,7 @@ Convex features used: schema and indexes, queries, mutations, actions, scheduled
 
 ### Sentry
 
-The browser uses `@sentry/react` (errors, tracing, replay on error) and reports OpenUI render errors. The Convex backend sends Sentry envelopes directly ([`convex/lib/sentry.ts`](convex/lib/sentry.ts)): an exception for every failed data source, a transaction per answer with model, first-token time, fallback and repair flags, a warning whenever a program needs repair, a cron monitor check-in for the nightly re-check, and an error if the city's heat complaints drop to zero citywide during heat season. That last one exists because NYC renamed the complaint type from "HEAT/HOT WATER" to "Heat/Hot Water" on Dec 1, 2026; a case-sensitive query would have silently shown every building as warm.
+Sentry is wired in but optional: nothing is sent until `SENTRY_DSN` (backend) and `VITE_SENTRY_DSN` (browser) are set. Once they are, the browser uses `@sentry/react` (errors, tracing, replay on error) and reports OpenUI render errors. The Convex backend sends Sentry envelopes directly ([`convex/lib/sentry.ts`](convex/lib/sentry.ts)): an exception for every failed data source, a transaction per answer with model, first-token time, fallback and repair flags, a warning whenever a program needs repair, a cron monitor check-in for the nightly re-check, and an error if the city's heat complaints drop to zero citywide during heat season. That last one exists because NYC renamed the complaint type from "HEAT/HOT WATER" to "Heat/Hot Water" on Dec 1, 2026; a case-sensitive query would have silently shown every building as warm.
 
 ### Monid and Firecrawl (optional)
 
@@ -109,7 +111,7 @@ The addresses come from the city's own address file, reformatted. Real listings 
 | Size of an answer (the patch) | p50 297 characters |
 | Models that answered | gemini-3.5-flash-lite 22, gemini-3.1-flash-lite 11, gpt-oss-120b on Groq 7 |
 
-Timings are over 39 answers: the machine running the eval went to sleep during one comparison, and its timer reads 58 minutes. That row is still in the results file. The slowest of the 39 took 12.0 s: its first change reached the screen at 2.0 s, then Gemini took ten more seconds to finish a 265-character patch.
+Timings are over 39 answers: the machine running the eval went to sleep during one comparison, and its timer reads 58 minutes. That row is still in the results file, flagged `clockJump`; the file's summary was recomputed with `npm run eval -- summarize generation.json`, which leaves such rows out of the timings only. The slowest of the 39 took 12.0 s: its first change reached the screen at 2.0 s, then Gemini took ten more seconds to finish a 265-character patch.
 
 Comparisons offered the "Save both to the board" button (a generated `Mutation`) in 3 of 8 answers. For the heat question the model kept last winter, the full one, in all 8.
 
@@ -125,9 +127,9 @@ Comparisons offered the "Save both to the board" button (a generated `Mutation`)
 
 The two misses: one question got no answer because Groq's rate limit was hit, and for "Is there a pest or mold problem here?" on one building the model set the filter to pests instead of all. One answer to "Will I be cold this winter?" returned the record screen unchanged; it passes, since that screen already shows last winter's heat, but it isn't a new screen. We couldn't re-run the original 40 tasks on the fixed code the same day: both Gemini models and Groq's gpt-oss-120b had used up their free daily requests. A 5-task check of gpt-oss-20b, now the last model in the chain, passed 5 of 5 ([`probe-gpt-oss-20b.json`](eval/results/probe-gpt-oss-20b.json)).
 
-**Plain-chat baseline.** The same model chain answered the same 40 questions as plain text, given the same short summary Lodgic gives the model (homes, year built, last winter's heat complaints and how that ranks against similar buildings). Its answers were quick (first token p50 498 ms, whole answer p50 1,008 ms) and mostly accurate about what they were given: 34 of 40 repeated a figure from the summary, and the one figure we flagged ("over 4 complaints per apartment") was its own correct arithmetic. But that summary is all it can know. It can't show which days the heat was out, which problems are still open or how the building changed over the years; it can't be filtered, and nobody can tap through it. In an earlier run with the city's API down and no summary, it mostly wrote general heat-law text or said it couldn't see the building's records.
+**Plain-chat baseline.** The same model chain answered the same 40 questions as plain text, given the same short summary Lodgic gives the model (homes, year built, last winter's heat complaints and how that ranks against similar buildings). Its answers were quick (first token p50 498 ms, whole answer p50 1,008 ms) and mostly accurate about what they were given: 34 of 40 repeated a figure from the summary, and the one figure we flagged ("over 4 complaints per apartment") was its own correct arithmetic. But that summary is all it can know. It can't show which days the heat was out, which problems are still open or how the building changed over the years; it can't be filtered, and nobody can tap through it.
 
-**Cost.** Each answer sends about 19,300 characters of prompt (the generated system prompt plus the current screen) and gets back about 300. The eval ran on free tiers and cost nothing. Winter pickers and filters cost nothing either, since they never call the model.
+**Cost.** Each answer sends a prompt of about 19,700 characters (the generated system prompt plus the current screen; 19,708 to 19,782 across the 40 follow-up tasks, measured in [`eval/data/prompt-size.md`](eval/data/prompt-size.md)) and gets back a patch of about 300. The eval ran on free tiers and cost nothing. Winter pickers and filters cost nothing either, since they never call the model.
 
 **What isn't measured yet:** answers from real users, listing pages fetched through Firecrawl, and how roommates use a shared board.
 

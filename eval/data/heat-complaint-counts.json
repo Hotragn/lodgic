@@ -1,0 +1,27 @@
+{
+  "dataset": "erm2-nwe9",
+  "source": "https://data.cityofnewyork.us/resource/erm2-nwe9.json",
+  "countedAt": "2026-12-21T02:19:50+00:00",
+  "queries": {
+    "last_winter": {
+      "where": "upper(complaint_type) in ('HEAT/HOT WATER','HEATING') AND created_date between '2025-10-01T00:00:00' and '2026-05-31T23:59:59'",
+      "select": "count(*) as n",
+      "url": "https://data.cityofnewyork.us/resource/erm2-nwe9.json?%24select=count%28%2A%29+as+n&%24where=upper%28complaint_type%29+in+%28%27HEAT%2FHOT+WATER%27%2C%27HEATING%27%29+AND+created_date+between+%272025-10-01T00%3A00%3A00%27+and+%272026-05-31T23%3A59%3A59%27",
+      "response": [
+        {
+          "n": "341824"
+        }
+      ]
+    },
+    "dec_1_to_17_2026": {
+      "where": "upper(complaint_type) in ('HEAT/HOT WATER','HEATING') AND created_date between '2026-12-01T00:00:00' and '2026-12-17T23:59:59'",
+      "select": "count(*) as n",
+      "url": "https://data.cityofnewyork.us/resource/erm2-nwe9.json?%24select=count%28%2A%29+as+n&%24where=upper%28complaint_type%29+in+%28%27HEAT%2FHOT+WATER%27%2C%27HEATING%27%29+AND+created_date+between+%272026-12-01T00%3A00%3A00%27+and+%272026-12-17T23%3A59%3A59%27",
+      "response": [
+        {
+          "n": "24627"
+        }
+      ]
+    }
+  }
+}

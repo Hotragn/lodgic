@@ -55,11 +55,11 @@ export function Tour() {
     place();
     const t = setTimeout(place, 450);
     window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, { passive: true });
+    window.addEventListener("scroll", place, { passive: true, capture: true });
     return () => {
       clearTimeout(t);
       window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place);
+      window.removeEventListener("scroll", place, { capture: true });
     };
   }, [step]);
 

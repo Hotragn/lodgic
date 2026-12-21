@@ -30,7 +30,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Sentry.ErrorBoundary fallback={<p className="fatal">Lodgic hit an error and reported it. Reload the page to try again.</p>}>
       <ConvexProvider client={convex}>
-        <BrowserRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/b/:slug" element={<Board />} />
