@@ -4,7 +4,7 @@
 
 <p align="center">Paste an apartment listing. Lodgic finds the building and shows its heat record, its problems in plain words, and how it compares with similar buildings nearby, all from the city's own records. Ask a follow-up and the screen rebuilds itself around the answer.</p>
 
-<p align="center"><b>Live demo:</b> not deployed yet · <b>Video:</b> coming · Built for <a href="https://www.burnthechat.com">Burn The Chat</a> (OpenUI) and Convex Build Break</p>
+<p align="center"><b>Live demo:</b> <a href="https://hotragn.github.io/lodgic/">https://hotragn.github.io/lodgic/</a> · <b>Code:</b> <a href="https://github.com/Hotragn/lodgic">https://github.com/Hotragn/lodgic</a> · <b>Video:</b> coming · Built for <a href="https://www.burnthechat.com">Burn The Chat</a> (OpenUI) and Convex Build Break</p>
 
 <p align="center"><img src="docs/screens/record.png" alt="Lodgic record screen for a Brooklyn building: a verdict line, a winter heat calendar and a comparison with similar buildings" width="860"></p>
 
@@ -138,7 +138,7 @@ The two misses: one question got no answer because Groq's rate limit was hit, an
 Needs Node 20+, a Gemini API key and a Groq API key.
 
 ```bash
-git clone <this repo> && cd lodgic
+git clone https://github.com/Hotragn/lodgic.git && cd lodgic
 npm install
 npx convex dev --once            # creates a local or cloud Convex deployment and writes .env.local
 npx convex env set GEMINI_API_KEY <key>

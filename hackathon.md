@@ -3,17 +3,17 @@
 - **Project:** Lodgic
 - **Event:** Build Break
 - **What it does:** Turns a pasted New York apartment listing into screens built from the city's records for that building (heat complaints, inspector violations, owner, comparison with similar buildings), shared live on a board with roommates.
-- **Live app:** not deployed
-- **Repo:** none
-- **Frontend:** not deployed
-- **Convex deployment:** not deployed
+- **Live app:** https://hotragn.github.io/lodgic/
+- **Repo:** https://github.com/Hotragn/lodgic
+- **Frontend:** GitHub Pages, https://hotragn.github.io/lodgic/
+- **Convex deployment:** https://giant-crocodile-410.convex.cloud (temporary agent deployment until claimed)
 - **Components:** @convex-dev/rate-limiter
 - **Partner stack:** convex, firecrawl, sentry
 - **Convex features:** schema, indexes, queries, mutations, actions, scheduled functions, crons, realtime queries, registered component
 - **Auth:** none
 - **AI models:** gemini-3.5-flash-lite, gemini-3.1-flash-lite, openai/gpt-oss-120b (Groq), openai/gpt-oss-20b (Groq, last fallback)
 - **Started:** 2026-12-18T13:00:00Z
-- **Last updated:** 2026-12-20T21:29:07Z
+- **Last updated:** 2026-12-21T03:35:00Z
 
 ## Partner evidence
 
@@ -71,3 +71,13 @@ Ran the free-form evaluation on the fixed code (34 of 36), added a `summarize`
 command to the eval runner, and added gpt-oss-20b as a last Groq fallback after
 both Gemini models and gpt-oss-120b used up their free daily requests
 (`eval/results/generation-freeform.json`, `convex/lib/llm.ts`, `eval/run.ts`).
+
+### 2026-12-20 - cf42b27
+Moved the ask box below the scrolling record so it no longer covers content,
+refreshed the screenshots, linked the saved queries behind the README's 311
+counts, and added the GitHub Pages workflow (`src/app.css`, `src/pages/Board.tsx`,
+`docs/screens/`, `.github/workflows/pages.yml`).
+
+### 2026-12-20 - deploy
+Deployed the backend to Convex cloud and the frontend to GitHub Pages, and made
+the repository public (`README.md`, `hackathon.md`).
