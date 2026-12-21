@@ -12,16 +12,13 @@
       "answersWithModelTypedNumbers": 0,
       "answersWithInventedBuildingIds": 0,
       "taskSuccess": 40,
-      "timedAnswers": 39,
-      "excludedClockJumps": 1,
       "firstTokenMs": {
         "p50": 838,
         "p95": 2463
       },
       "firstScreenChangeMs": {
-        "p50": 901,
-        "p95": 2563,
-        "answersWithoutAVisibleChange": 0
+        "p50": 938,
+        "p95": 2860
       },
       "totalMs": {
         "p50": 1198,
@@ -218,8 +215,7 @@
         ],
         "unsupportedNumbers": [],
         "answer": "I don't have the building facts for 1226 Lincoln Place to compare against 439 West 48th Street. \n\nHowever, for 439 West 48th Street (built in 1901 with 12 homes), last winter was a major concern: it logged **52 heat complaints** and ranks in the **100th percentile** for heat complaints among peer buildings, meaning it had more heat issues than every single one of its comparable buildings. \n\nIf you share the data for 1226 Lincoln Place, I'd be happy to compare the two!"
-      },
-      "clockJump": true
+      }
     },
     {
       "building": "3013890016",
@@ -1061,7 +1057,7 @@
       "model": "openai/gpt-oss-120b",
       "fallback": true,
       "firstTokenMs": 608,
-      "firstScreenChangeMs": 618,
+      "firstScreenChangeMs": null,
       "totalMs": 618,
       "validFirstTry": true,
       "valid": true,
